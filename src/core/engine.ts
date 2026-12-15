@@ -95,8 +95,10 @@ export function streakOf(s: GameState, habitId: string, today: string): { curren
   if (h.kind === 'quit') {
     let best = 0, run = 0
     for (let d = first; diffDays(d, today) >= 0; d = addDays(d, 1)) {
-      if (logOf(s, habitId, d) === 'held') { run++; best = Math.max(best, run) }
-      else if (d !== today) run = 0
+      const v = logOf(s, habitId, d)
+      if (v === 'held') { run++; best = Math.max(best, run) }
+      else if (v === 'slip' || (!v && d !== today)) run = 0
+      // 'unknown' (answered "don't remember") neither grows nor breaks the streak
     }
     return { current: run, best }
   }
