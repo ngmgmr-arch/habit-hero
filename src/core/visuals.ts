@@ -2,13 +2,13 @@ import type { GameState, StatId } from './types'
 import { STAT_IDS } from './defaults'
 import { levelOf, stageOf, type StageId } from './engine'
 
-export type ModelName = 'Casual' | 'Adventurer' | 'KnightCharacter' | 'King'
+export type ModelName = 'Casual' | 'Adventurer' | 'King'
 export type Tier = 0 | 1 | 2 | 3 | 4
 export interface Visuals {
   stage: StageId; model: ModelName; tiers: Record<StatId, Tier>
   muscle: number; aura: number; badges: number; scars: number; skin: string; legend: boolean
 }
-const MODEL: Record<StageId, ModelName> = { novice: 'Casual', warrior: 'Adventurer', knight: 'KnightCharacter', leader: 'King', legend: 'King' }
+const MODEL: Record<StageId, ModelName> = { novice: 'Casual', warrior: 'Adventurer', knight: 'Adventurer', leader: 'King', legend: 'King' }
 
 export const tierOf = (v: number): Tier => (v >= 100 ? 4 : v >= 50 ? 3 : v >= 25 ? 2 : v >= 10 ? 1 : 0)
 

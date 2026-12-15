@@ -15,7 +15,7 @@ describe('visuals', () => {
   it('stage picks the model; fitness scales muscle up to 1.35', () => {
     const s = base(); s.xp = 2250; s.stats.fitness = { value: 150, peak: 150 } // level 10
     const v = deriveVisuals(s)
-    expect(v.model).toBe('KnightCharacter'); expect(v.muscle).toBeCloseTo(1.35)
+    expect(v.model).toBe('Adventurer'); expect(v.stage).toBe('knight'); expect(v.muscle).toBeCloseTo(1.35)
     expect(v.tiers.fitness).toBe(4)
   })
   it('counts unhealed scars and badges, aura from faith', () => {
