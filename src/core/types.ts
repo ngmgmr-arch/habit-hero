@@ -25,6 +25,8 @@ export interface GameState {
   challenges: Challenge[]; badges: Badge[]; scars: Scar[]
   wins: { day: string }[]
   slips: { day: string; trigger?: string; nextStep?: string }[]
+  /** High-water mark per habit so edits/slips never shrink a record */
+  bestStreaks?: Record<string, number>
   lastSeenDay?: string; lastDecayDay?: string; welcomePending?: boolean
   settings: Settings
 }

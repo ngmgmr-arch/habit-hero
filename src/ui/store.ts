@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import type { GameState, Habit, LogValue } from '../core/types'
-import { load, save, importJson } from '../core/storage'
-import { dayKey } from '../core/dates'
+import { loadAndRoll, save, importJson, exportJson } from '../core/storage'
+import { addDays, dayKey } from '../core/dates'
 import { logHabit, upsertHabit, archiveHabit, levelOf, stageOf } from '../core/engine'
 import { refreshChallenges, resumeFrozen } from '../core/challenges'
 import { rollover, answerYesterday, logSlip, logEmergencyWin } from '../core/rollover'
@@ -10,24 +10,33 @@ import { syncDone } from '../push/client'
 export type Fx = { kind: 'celebrate' | 'evolve' | 'level' | 'badge'; text?: string; at: number }
 
 export function useGame() {
-  const [s, setS] = useState<GameState>(() => load(localStorage, new Date()))
+  const [s, setS] = useState<GameState>(() => loadAndRoll(localStorage, new Date()))
   const [fx, setFx] = useState<Fx | null>(null)
   const today = dayKey(new Date(), s.settings.dayStartHour)
   const first = useRef(true)
 
   // run daily rollover on open and when the app comes back to foreground
   useEffect(() => {
-    const run = () => setS(cur => rollover(cur, dayKey(new Date(), cur.settings.dayStartHour)))
-    run()
+    // re-run when the day changes while open, and when the app comes back to foreground
+    const run = () => setS(cur => {
+      const d = dayKey(new Date(), cur.settings.dayStartHour)
+      return d === cur.lastSeenDay ? cur : rollover(cur, d)
+    })
     const vis = () => { if (document.visibilityState === 'visible') run() }
     document.addEventListener('visibilitychange', vis)
-    return () => document.removeEventListener('visibilitychange', vis)
+    const t = setInterval(run, 30_000)
+    return () => { document.removeEventListener('visibilitychange', vis); clearInterval(t) }
   }, [])
 
   useEffect(() => {
     if (first.current) { first.current = false; return }
     save(localStorage, s)
   }, [s])
+
+  /** The current app day, computed at the moment of the action (never a stale render value). */
+  const now = () => dayKey(new Date(), s.settings.dayStartHour)
+  /** State rolled over to the current day before applying an action. */
+  const fresh = () => { const d = now(); return d === s.lastSeenDay ? s : rollover(s, d) }
 
   const commit = (next: GameState, opts: { celebrate?: boolean } = {}) => {
     const before = s
@@ -41,22 +50,30 @@ export function useGame() {
     else if (newBadge) setFx({ kind: 'badge', text: `وسام جديد: ${newBadge.title}`, at })
     else if (lv1 > lv0) setFx({ kind: 'level', text: `المستوى ${lv1}!`, at })
     else if (opts.celebrate) setFx({ kind: 'celebrate', at })
-    syncDone(next, today)
+    syncDone(next, now())
   }
 
   const actions = useMemo(() => ({
     log(habitId: string, value: 'full' | 'min' | 'held') {
-      const was = s.logs[today]?.[habitId]
-      commit(refreshChallenges(logHabit(s, habitId, value, today), today), { celebrate: was !== value })
+      const d = now(), cur = fresh()
+      const was = cur.logs[d]?.[habitId]
+      commit(refreshChallenges(logHabit(cur, habitId, value, d), d), { celebrate: was !== value && was !== 'slip' })
     },
-    slip(info: { trigger?: string; nextStep?: string }) { commit(refreshChallenges(logSlip(s, today, info), today)) },
-    answerYesterday(habitId: string, v: LogValue) { commit(answerYesterday(s, habitId, v, today)) },
-    win() { commit(logEmergencyWin(s, today), { celebrate: true }) },
-    resume(choice: 'resume' | 'return') { commit(resumeFrozen(s, choice, today)) },
-    saveHabit(h: Habit) { commit(upsertHabit(s, h)) },
+    slip(info: { trigger?: string; nextStep?: string }) { const d = now(); commit(refreshChallenges(logSlip(fresh(), d, info), d)) },
+    answerYesterday(habitId: string, v: LogValue) {
+      const d = now(); const next = answerYesterday(fresh(), habitId, v, d)
+      commit(next); syncDone(next, addDays(d, -1))
+    },
+    win() { commit(logEmergencyWin(fresh(), now()), { celebrate: true }) },
+    resume(choice: 'resume' | 'return') { commit(resumeFrozen(fresh(), choice, now())) },
+    saveHabit(h: Habit) { commit(upsertHabit(s, h, now())) },
     archive(id: string) { commit(archiveHabit(s, id)) },
     settings(patch: Partial<GameState['settings']>) { commit({ ...s, settings: { ...s.settings, ...patch } }) },
-    importText(txt: string) { const n = importJson(txt); commit(rollover(n, dayKey(new Date(), n.settings.dayStartHour))) },
+    importText(txt: string) {
+      const n = importJson(txt) // throws on invalid file
+      try { localStorage.setItem(`habit-hero:backup:${Date.now()}`, exportJson(s)) } catch { /* quota */ }
+      commit(rollover(n, dayKey(new Date(), n.settings.dayStartHour)))
+    },
   }), [s, today])
 
   return { s, today, actions, fx, clearFx: () => setFx(null) }

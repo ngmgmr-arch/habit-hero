@@ -55,11 +55,14 @@ export async function enablePush(s: GameState): Promise<string> {
 }
 
 /** After each change: send today's done flags; re-send the schedule if it changed. Never throws. */
+export function doneFlags(s: GameState, day: string): string[] {
+  const logs = s.logs[day] || {}
+  return activeHabits(s).filter(h => isDone(logs[h.id])).map(h => (h.kind === 'quit' ? 'fortress' : h.id))
+}
+
 export function syncDone(s: GameState, day: string) {
   if (!pushConfigured() || !s.settings.notifications || !localStorage.getItem(ID_KEY)) return
-  const logs = s.logs[day] || {}
-  const done = activeHabits(s).filter(h => isDone(logs[h.id])).map(h => (h.kind === 'quit' ? 'fortress' : h.id))
-  post('/done', { id: pushId(), day, done }).catch(() => {})
+  post('/done', { id: pushId(), day, done: doneFlags(s, day) }).catch(() => {})
   const sched = schedule(s)
   if (JSON.stringify(sched) !== localStorage.getItem(SCHED_KEY)) {
     navigator.serviceWorker?.ready.then(reg => reg.pushManager.getSubscription()).then(sub => {

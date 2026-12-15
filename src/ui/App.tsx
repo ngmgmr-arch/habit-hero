@@ -22,7 +22,7 @@ export function App() {
 
   return (
     <div class="app">
-      {(tab === 'today' || tab === 'hero') && <div class="hero-wrap">
+      {<div class="hero-wrap" style={{ display: tab === 'today' || tab === 'hero' ? 'block' : 'none' }}>
         <HeroView s={s} fx={fx} compact={tab === 'today'} />
         <button class="fab" onClick={() => setDlg('emergency')} aria-label="لحظة ثبات">🛡️</button>
       </div>}

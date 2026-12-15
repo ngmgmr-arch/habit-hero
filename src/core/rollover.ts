@@ -1,7 +1,7 @@
 import type { GameState, LogValue, StatId } from './types'
 import { NUM, STAT_IDS, newId } from './defaults'
 import { addDays, diffDays } from './dates'
-import { activeHabits, addStat, clone, isDone, setLog } from './engine'
+import { activeHabits, addStat, clone, isDone, recordBest, setLog, startDay } from './engine'
 import { addScar, refreshChallenges } from './challenges'
 
 const statDone = (s: GameState, stat: StatId, day: string) => {
@@ -38,7 +38,7 @@ export function rollover(s0: GameState, today: string): GameState {
 /** Active habits with no log yesterday (only for days after the app started). */
 export function yesterdayQuestions(s: GameState, today: string): string[] {
   const y = addDays(today, -1)
-  if (diffDays(s.createdAt.slice(0, 10), y) < 0) return []
+  if (diffDays(startDay(s), y) < 0) return []
   const logs = s.logs[y] || {}
   return activeHabits(s).filter(h => !logs[h.id]).map(h => h.id)
 }
@@ -54,7 +54,10 @@ const fortressId = (s: GameState) => s.habits.find(h => h.kind === 'quit')?.id
 export function logSlip(s0: GameState, day: string, info: { trigger?: string; nextStep?: string }): GameState {
   const fid = fortressId(s0)
   if (!fid) return s0
-  const s = setLog(s0, fid, 'slip', day)
+  // Mark the day as a slip WITHOUT taking back any gains already earned that day (e.g. "held" in the evening).
+  const s = clone(s0)
+  recordBest(s, s0, fid, day)
+  s.logs[day] = { ...(s.logs[day] || {}), [fid]: 'slip' }
   addStat(s, 'focus', -NUM.slipFocusLoss)
   const slip: GameState['slips'][number] = { day }
   if (info.trigger) slip.trigger = info.trigger

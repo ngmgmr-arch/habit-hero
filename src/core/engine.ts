@@ -45,7 +45,17 @@ export function setLog(s0: GameState, habitId: string, value: LogValue | undefin
 
 export function logHabit(s: GameState, habitId: string, value: 'full' | 'min' | 'held', day: string): GameState {
   const prev = s.logs[day]?.[habitId]
-  return setLog(s, habitId, prev === value ? undefined : value, day)
+  if (prev === 'slip') return s // a recorded slip is not overwritten by "held"
+  const next = setLog(s, habitId, prev === value ? undefined : value, day)
+  recordBest(next, s, habitId, day)
+  return next
+}
+
+/** Store the best streak (computed on `from`, before a change) into `into`. */
+export function recordBest(into: GameState, from: GameState, habitId: string, day: string) {
+  const b = streakOf(from, habitId, day).best
+  into.bestStreaks = { ...(into.bestStreaks || {}) }
+  if (b > (into.bestStreaks[habitId] || 0)) into.bestStreaks[habitId] = b
 }
 
 export function levelOf(xp: number): number {
@@ -97,7 +107,8 @@ const firstDay = (s: GameState) => {
 export function streakOf(s: GameState, habitId: string, today: string): { current: number; best: number } {
   const h = s.habits.find(x => x.id === habitId)
   const first = firstDay(s)
-  if (!h || !first) return { current: 0, best: 0 }
+  const stored = s.bestStreaks?.[habitId] || 0
+  if (!h || !first) return { current: 0, best: stored }
   if (h.kind === 'quit') {
     let best = 0, run = 0
     for (let d = first; diffDays(d, today) >= 0; d = addDays(d, 1)) {
@@ -106,16 +117,17 @@ export function streakOf(s: GameState, habitId: string, today: string): { curren
       else if (v === 'slip' || (!v && d !== today)) run = 0
       // 'unknown' (answered "don't remember") neither grows nor breaks the streak
     }
-    return { current: run, best }
+    return { current: run, best: Math.max(best, stored) }
   }
   let best = 0, run = 0
   const thisWeek = weekKey(today)
   for (let w = weekKey(first); diffDays(w, thisWeek) >= 0; w = addDays(w, 7)) {
-    const met = weekProgress(s, habitId, w).done >= h.weeklyTarget
+    const wp = weekProgress(s, habitId, w)
+    const met = wp.done >= wp.target
     if (met) { run++; best = Math.max(best, run) }
     else if (w !== thisWeek) run = 0
   }
-  return { current: run, best }
+  return { current: run, best: Math.max(best, stored) }
 }
 
 /** 'ok' | today is required and yesterday was done ('missed-once') | required two days running ('missed-twice'). */
@@ -129,10 +141,17 @@ export function missState(s: GameState, habitId: string, today: string): 'ok' | 
   return isDone(logOf(s, habitId, y)) || diffDays(startDay(s), y) < 0 ? 'missed-once' : 'missed-twice'
 }
 
-export function upsertHabit(s0: GameState, h: Habit): GameState {
+const hasHistory = (s: GameState, id: string) => Object.values(s.logs).some(l => l[id] !== undefined)
+
+/** Add or edit a habit. Records stay: best streak is frozen before the edit, and the stat of a habit with history is fixed. */
+export function upsertHabit(s0: GameState, h: Habit, today?: string): GameState {
   const s = clone(s0)
   const i = s.habits.findIndex(x => x.id === h.id)
-  if (i >= 0) s.habits[i] = { ...h }; else s.habits.push({ ...h })
+  if (i >= 0) {
+    const old = s.habits[i]
+    if (today) recordBest(s, s0, h.id, today)
+    s.habits[i] = { ...h, stat: hasHistory(s0, h.id) ? old.stat : h.stat, kind: old.kind }
+  } else s.habits.push({ ...h })
   return s
 }
 export function archiveHabit(s0: GameState, id: string): GameState {

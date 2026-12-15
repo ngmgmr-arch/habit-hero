@@ -80,6 +80,10 @@ export function createScene(el: HTMLElement): HeroScene {
     async update(v) { await Promise.all([hero.setModel(v.model, v.stage), room.update(v)]); hero.update(v) },
     celebrate() { hero.celebrate() },
     evolve() { burstT = 0; hero.celebrate() },
-    dispose() { alive = false; cancelAnimationFrame(raf); ro.disconnect(); controls.dispose(); renderer.dispose(); el.innerHTML = '' },
+    dispose() {
+      alive = false; cancelAnimationFrame(raf); ro.disconnect(); controls.dispose()
+      scene.traverse(o => { const m = o as THREE.Mesh; m.geometry?.dispose(); const mats = Array.isArray(m.material) ? m.material : m.material ? [m.material] : []; mats.forEach(x => x.dispose()) })
+      renderer.dispose(); renderer.forceContextLoss(); el.innerHTML = ''
+    },
   }
 }

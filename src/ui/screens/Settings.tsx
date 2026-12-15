@@ -27,7 +27,9 @@ export function Settings({ s, a }: { s: GameState; a: A }) {
     const el = document.createElement('a'); el.href = url; el.download = `habit-hero-${new Date().toISOString().slice(0, 10)}.json`; el.click()
     URL.revokeObjectURL(url)
   }
-  const upload = (f?: File) => { f?.text().then(t => { try { a.importText(t); setMsg('✓ تم استرجاع النسخة') } catch (e) { setMsg(String((e as Error).message)) } }) }
+  const upload = (f?: File) => { f?.text().then(t => {
+    if (!confirm('الاسترجاع يستبدل بياناتك الحالية بالنسخة. نحفظ نسخة من الحالية احتياطاً. تكمل؟')) return
+    try { a.importText(t); setMsg('✓ تم استرجاع النسخة') } catch (e) { setMsg(String((e as Error).message)) } }) }
   return (
     <div class="screen">
       <Card>

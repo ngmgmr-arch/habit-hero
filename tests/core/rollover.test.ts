@@ -78,11 +78,11 @@ describe('slip', () => {
     s = logSlip(s, '2026-12-04', {})
     expect(s.stats.focus.value).toBe(12)
   })
-  it('a slip replaces a held log of the same day', () => {
+  it('a slip replaces a held log of the same day but keeps what was earned', () => {
     let s = logHabit(base(), 'fortress', 'held', '2026-12-04')
     s = logSlip(s, '2026-12-04', {})
     expect(s.logs['2026-12-04'].fortress).toBe('slip')
-    expect(s.xp).toBe(0)
+    expect(s.xp).toBe(12)
   })
 })
 

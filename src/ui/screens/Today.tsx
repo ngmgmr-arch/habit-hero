@@ -35,11 +35,11 @@ export function Today({ s, today, a }: { s: GameState; today: string; a: A }) {
                   <div class="h-title"><span class="ico">{h.icon}</span><b>{h.name}</b></div>
                   <div class="streak">🔥 {ar(st.current)} <span class="muted small">· الأطول {ar(st.best)}</span></div>
                 </div>
-                <button class={`big ${v === 'held' ? 'on' : ''}`} onClick={() => a.log(h.id, 'held')}>
+                <button class={`big ${v === 'held' ? 'on' : ''}`} disabled={v === 'slip'} onClick={() => a.log(h.id, 'held')}>
                   {v === 'held' ? '✓ صمدت اليوم' : 'صمدت اليوم 🛡️'}
                 </button>
                 <button class="ghost wide" onClick={a.openEmergency}>⚔️ جاتني رغبة الحين</button>
-                <button class="link" onClick={a.openSlip}>{v === 'slip' ? 'سُجّلت زلة اليوم · ابدأ من جديد 💪' : 'زلّيت؟'}</button>
+                {v === 'slip' ? <p class="muted small center">سُجّلت زلة اليوم. بكرة يوم جديد 💪</p> : <button class="link" onClick={a.openSlip}>زلّيت؟</button>}
               </Card>
             )
           }

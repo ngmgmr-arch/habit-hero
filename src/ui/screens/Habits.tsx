@@ -33,7 +33,7 @@ function HabitForm({ h, onClose, onSave, onArchive }: { h: Habit; onClose(): voi
       <label>الاسم<input value={f.name} onInput={e => up({ name: e.currentTarget.value })} /></label>
       <label>الأيقونة<input value={f.icon} maxLength={4} onInput={e => up({ icon: e.currentTarget.value })} /></label>
       {f.kind === 'build' && <>
-        <label>تغذّي صفة<select value={f.stat} onChange={e => up({ stat: e.currentTarget.value as StatId })}>
+        <label>تغذّي صفة<select value={f.stat} disabled={!!h.name} onChange={e => up({ stat: e.currentTarget.value as StatId })}>
           {STAT_IDS.filter(x => x !== 'focus').map(id => <option value={id}>{STAT_INFO[id].icon} {STAT_INFO[id].name}</option>)}</select></label>
         <label>الهدف الأسبوعي (أيام)<input type="number" min={1} max={7} value={f.weeklyTarget} onInput={e => up({ weeklyTarget: Math.max(1, Math.min(7, Number(e.currentTarget.value) || 1)) })} /></label>
         <label>الحد الأدنى لأيام التعب<input value={f.minimumLabel} placeholder="مثلاً: صفحة واحدة" onInput={e => up({ minimumLabel: e.currentTarget.value })} /></label>

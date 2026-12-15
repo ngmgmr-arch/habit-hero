@@ -5,7 +5,8 @@ import { SKINS } from '../screens/Settings'
 
 export function Emergency({ s, onWin, onClose }: { s: GameState; onWin(): void; onClose(): void }) {
   const [left, setLeft] = useState(600)
-  useEffect(() => { const t = setInterval(() => setLeft(x => Math.max(0, x - 1)), 1000); return () => clearInterval(t) }, [])
+  // based on wall time so a locked/backgrounded phone still counts down correctly
+  useEffect(() => { const end = Date.now() + 600_000; const t = setInterval(() => setLeft(Math.max(0, Math.ceil((end - Date.now()) / 1000))), 500); return () => clearInterval(t) }, [])
   const mm = String(Math.floor(left / 60)).padStart(2, '0'), ss = String(left % 60).padStart(2, '0')
   return (
     <Modal>
@@ -16,7 +17,7 @@ export function Emergency({ s, onWin, onClose }: { s: GameState; onWin(): void; 
         {s.settings.reason && <blockquote>«{s.settings.reason}»</blockquote>}
         <b>سوّ واحد الحين:</b>
         <ul class="actions">{s.settings.emergencyActions.map(x => <li>{x}</li>)}</ul>
-        <button class="big" onClick={() => { onWin(); onClose() }}>صمدت ✓ (+٥ ⚡ +٢ 🎯)</button>
+        <button class="big" disabled={left > 0} onClick={() => { onWin(); onClose() }}>{left > 0 ? 'اصمد حتى ينتهي المؤقت…' : 'صمدت ✓ (+٥ ⚡ +٢ 🎯)'}</button>
         <button class="link" onClick={onClose}>إغلاق</button>
       </div>
     </Modal>
