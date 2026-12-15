@@ -33,7 +33,7 @@ export function Settings({ s, a }: { s: GameState; a: A }) {
       <Card>
         <h3>🔔 التذكيرات</h3>
         {pushSupported() ? <>
-          <button class="big" onClick={async () => setMsg(await enablePush(s))}>{st.notifications ? 'تحديث التذكيرات' : 'تفعيل التذكيرات'}</button>
+          <button class="big" onClick={async () => { const m = await enablePush(s); setMsg(m); if (m.startsWith('✅')) a.settings({ notifications: true }) }}>{st.notifications ? 'تحديث التذكيرات' : 'تفعيل التذكيرات'}</button>
           <label>تنبيه "آخر فرصة"<input type="time" value={st.lastChanceTime} onInput={e => a.settings({ lastChanceTime: e.currentTarget.value })} /></label>
           <p class="muted small">أوقات تذكير كل عادة تعدّلها من تبويب العادات.</p>
         </> : <><p class="muted">التذكيرات تشتغل بعد إضافة الموقع للشاشة الرئيسية.</p><button class="ghost" onClick={a.openInstall}>كيف أضيفه؟</button></>}
