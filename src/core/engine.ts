@@ -1,0 +1,135 @@
+import type { GameState, Habit, LogValue, StatId } from './types'
+import { NUM } from './defaults'
+import { addDays, diffDays, weekKey, weekdayIndex } from './dates'
+
+export const clone = <T>(x: T): T => structuredClone(x)
+
+const DONE: LogValue[] = ['full', 'min', 'held']
+export const isDone = (v?: LogValue) => !!v && DONE.includes(v)
+
+function gains(v?: LogValue): { xp: number; stat: number } {
+  if (v === 'full') return { xp: NUM.xpFull, stat: NUM.statFull }
+  if (v === 'min') return { xp: NUM.xpMin, stat: NUM.statMin }
+  if (v === 'held') return { xp: NUM.xpHeld, stat: NUM.statHeld }
+  return { xp: 0, stat: 0 }
+}
+
+export function addStat(s: GameState, stat: StatId, delta: number) {
+  const st = s.stats[stat]
+  const floor = Math.floor(st.peak * NUM.floorRatio)
+  // losses never push a stat below its floor (or lower it further if already under)
+  st.value = delta >= 0 ? st.value + delta : Math.max(Math.min(st.value, floor), st.value + delta, 0)
+  st.peak = Math.max(st.peak, st.value)
+}
+
+/** Reverse of a gain (unlogging): exact subtraction, not limited by the floor. */
+function removeStat(s: GameState, stat: StatId, delta: number) {
+  s.stats[stat].value = Math.max(0, s.stats[stat].value - delta)
+}
+
+/** Set a habit's log for `day`. Logging the same value again removes it (toggle). */
+export function setLog(s0: GameState, habitId: string, value: LogValue | undefined, day: string): GameState {
+  const s = clone(s0)
+  const habit = s.habits.find(h => h.id === habitId)
+  if (!habit) return s0
+  const prev = s.logs[day]?.[habitId]
+  const g0 = gains(prev), g1 = gains(value)
+  s.xp = Math.max(0, s.xp - g0.xp + g1.xp)
+  if (g0.stat) removeStat(s, habit.stat, g0.stat)
+  if (g1.stat) addStat(s, habit.stat, g1.stat)
+  const dayLogs = { ...(s.logs[day] || {}) }
+  if (value) dayLogs[habitId] = value; else delete dayLogs[habitId]
+  if (Object.keys(dayLogs).length) s.logs[day] = dayLogs; else delete s.logs[day]
+  return s
+}
+
+export function logHabit(s: GameState, habitId: string, value: 'full' | 'min' | 'held', day: string): GameState {
+  const prev = s.logs[day]?.[habitId]
+  return setLog(s, habitId, prev === value ? undefined : value, day)
+}
+
+export function levelOf(xp: number): number {
+  let level = 1, need = 50, acc = 0
+  while (xp >= acc + need) { acc += need; level++; need = 50 * level }
+  return level
+}
+export function levelProgress(xp: number) {
+  const level = levelOf(xp)
+  const start = 25 * level * (level - 1) // sum_{k<level} 50k
+  return { level, into: xp - start, need: 50 * level }
+}
+
+export const STAGES = [
+  { id: 'novice', name: 'مبتدئ', from: 1 },
+  { id: 'warrior', name: 'محارب', from: 5 },
+  { id: 'knight', name: 'فارس', from: 10 },
+  { id: 'leader', name: 'قائد', from: 17 },
+  { id: 'legend', name: 'أسطورة', from: 25 },
+] as const
+export type StageId = typeof STAGES[number]['id']
+export function stageOf(level: number) {
+  let st: typeof STAGES[number] = STAGES[0]
+  for (const x of STAGES) if (level >= x.from) st = x
+  return st
+}
+
+const logOf = (s: GameState, id: string, day: string) => s.logs[day]?.[id]
+
+export function weekProgress(s: GameState, habitId: string, day: string) {
+  const h = s.habits.find(x => x.id === habitId)!
+  const start = weekKey(day)
+  let done = 0
+  for (let i = 0; i < 7; i++) if (isDone(logOf(s, habitId, addDays(start, i)))) done++
+  return { done, target: h.weeklyTarget }
+}
+
+const firstDay = (s: GameState) => {
+  const days = Object.keys(s.logs).sort()
+  return days[0]
+}
+
+export function streakOf(s: GameState, habitId: string, today: string): { current: number; best: number } {
+  const h = s.habits.find(x => x.id === habitId)
+  const first = firstDay(s)
+  if (!h || !first) return { current: 0, best: 0 }
+  if (h.kind === 'quit') {
+    let best = 0, run = 0
+    for (let d = first; diffDays(d, today) >= 0; d = addDays(d, 1)) {
+      if (logOf(s, habitId, d) === 'held') { run++; best = Math.max(best, run) }
+      else if (d !== today) run = 0
+    }
+    return { current: run, best }
+  }
+  let best = 0, run = 0
+  const thisWeek = weekKey(today)
+  for (let w = weekKey(first); diffDays(w, thisWeek) >= 0; w = addDays(w, 7)) {
+    const met = weekProgress(s, habitId, w).done >= h.weeklyTarget
+    if (met) { run++; best = Math.max(best, run) }
+    else if (w !== thisWeek) run = 0
+  }
+  return { current: run, best }
+}
+
+/** 'ok' | today is required and yesterday was done ('missed-once') | required two days running ('missed-twice'). */
+export function missState(s: GameState, habitId: string, today: string): 'ok' | 'missed-once' | 'missed-twice' {
+  const h = s.habits.find(x => x.id === habitId)
+  if (!h || h.kind === 'quit' || isDone(logOf(s, habitId, today))) return 'ok'
+  const { done, target } = weekProgress(s, habitId, today)
+  const remaining = 7 - weekdayIndex(today)
+  if (remaining - (target - done) > 0) return 'ok'
+  return isDone(logOf(s, habitId, addDays(today, -1))) ? 'missed-once' : 'missed-twice'
+}
+
+export function upsertHabit(s0: GameState, h: Habit): GameState {
+  const s = clone(s0)
+  const i = s.habits.findIndex(x => x.id === h.id)
+  if (i >= 0) s.habits[i] = { ...h }; else s.habits.push({ ...h })
+  return s
+}
+export function archiveHabit(s0: GameState, id: string): GameState {
+  const s = clone(s0)
+  const h = s.habits.find(x => x.id === id)
+  if (h) h.archived = true
+  return s
+}
+export const activeHabits = (s: GameState) => s.habits.filter(h => !h.archived)
