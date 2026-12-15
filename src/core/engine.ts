@@ -1,6 +1,6 @@
 import type { GameState, Habit, LogValue, StatId } from './types'
 import { NUM } from './defaults'
-import { addDays, diffDays, weekKey, weekdayIndex } from './dates'
+import { addDays, dayKey, diffDays, weekKey, weekdayIndex } from './dates'
 
 export const clone = <T>(x: T): T => structuredClone(x)
 
@@ -75,12 +75,18 @@ export function stageOf(level: number) {
 
 const logOf = (s: GameState, id: string, day: string) => s.logs[day]?.[id]
 
+/** The local day the user started (from createdAt). */
+export const startDay = (s: GameState) => dayKey(new Date(s.createdAt), 0)
+
 export function weekProgress(s: GameState, habitId: string, day: string) {
   const h = s.habits.find(x => x.id === habitId)!
   const start = weekKey(day)
   let done = 0
   for (let i = 0; i < 7; i++) if (isDone(logOf(s, habitId, addDays(start, i)))) done++
-  return { done, target: h.weeklyTarget }
+  let target = h.weeklyTarget
+  const first = startDay(s)
+  if (weekKey(first) === start) target = Math.min(target, Math.ceil((target * (7 - weekdayIndex(first))) / 7))
+  return { done, target }
 }
 
 const firstDay = (s: GameState) => {
@@ -119,7 +125,8 @@ export function missState(s: GameState, habitId: string, today: string): 'ok' | 
   const { done, target } = weekProgress(s, habitId, today)
   const remaining = 7 - weekdayIndex(today)
   if (remaining - (target - done) > 0) return 'ok'
-  return isDone(logOf(s, habitId, addDays(today, -1))) ? 'missed-once' : 'missed-twice'
+  const y = addDays(today, -1)
+  return isDone(logOf(s, habitId, y)) || diffDays(startDay(s), y) < 0 ? 'missed-once' : 'missed-twice'
 }
 
 export function upsertHabit(s0: GameState, h: Habit): GameState {

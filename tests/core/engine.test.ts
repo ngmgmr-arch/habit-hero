@@ -3,7 +3,7 @@ import { defaultState } from '../../src/core/defaults'
 import { logHabit, levelOf, levelProgress, stageOf, streakOf, weekProgress, missState, archiveHabit, upsertHabit } from '../../src/core/engine'
 
 const D = '2026-12-15' // Tuesday
-const base = () => defaultState(new Date(2026, 11, 15, 9))
+const base = () => defaultState(new Date(2026, 11, 1, 9))
 
 describe('logging', () => {
   it('full log gives 10 XP and +3 to the habit stat', () => {
@@ -95,6 +95,19 @@ describe('week progress and missing', () => {
     const s2 = logHabit(base(), 'witr', 'full', '2026-12-14')
     expect(missState(s2, 'witr', D)).toBe('missed-once')
     expect(missState(logHabit(s2, 'witr', 'full', D), 'witr', D)).toBe('ok')
+  })
+})
+
+describe('first days of use', () => {
+  it('no miss warnings for days before the app existed', () => {
+    const s = defaultState(new Date(2026, 11, 17, 9)) // Thursday, started today
+    expect(missState(s, 'witr', '2026-12-17')).toBe('missed-once')
+    expect(missState(s, 'quran', '2026-12-17')).not.toBe('missed-twice')
+  })
+  it('first week target is prorated to the days available', () => {
+    const s = defaultState(new Date(2026, 11, 17, 9)) // Thu: Thu+Fri left → quran 6/7 → needs ceil(6*2/7)=2
+    expect(weekProgress(s, 'quran', '2026-12-17').target).toBe(2)
+    expect(weekProgress(s, 'quran', '2026-12-20').target).toBe(6)
   })
 })
 
