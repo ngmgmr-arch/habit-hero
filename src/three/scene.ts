@@ -26,10 +26,11 @@ export function createScene(el: HTMLElement): HeroScene {
 
   const scene = new THREE.Scene()
   const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 60)
-  const outline = new OutlineEffect(renderer, { defaultThickness: 0.0035, defaultColor: [0.04, 0.04, 0.06] })
-  const world = new World(scene), room = new Room(), hero = new Hero(), pet = new Companion(), aura = new Aura()
-  hero.group.rotation.y = 0.12
-  scene.add(world.group, room.group, hero.group, pet.group, aura.group)
+  // Black ink for the anime hero, thinner brown pencil for the painted one.
+  const inks = [new OutlineEffect(renderer, { defaultThickness: 0.0035, defaultColor: [0.04, 0.04, 0.06] }), new OutlineEffect(renderer, { defaultThickness: 0.0028, defaultColor: [0.12, 0.07, 0.05] })]
+  const world = new World(scene), room = new Room(), pet = new Companion(), aura = new Aura()
+  let hero: Hero | undefined, want = 0
+  scene.add(world.group, room.group, pet.group, aura.group)
 
   const controls = new OrbitControls(camera, renderer.domElement)
   controls.enablePan = false; controls.enableZoom = false; controls.enableDamping = true
@@ -57,26 +58,34 @@ export function createScene(el: HTMLElement): HeroScene {
     timer.update()
     if (!el.clientHeight || document.hidden) return // another tab is showing: save the battery
     const dt = Math.min(0.05, timer.getDelta())
-    hero.tick(dt); room.tick(dt); pet.tick(dt)
+    hero?.tick(dt); room.tick(dt); pet.tick(dt)
     if (!calm.matches) { world.tick(dt); aura.tick(dt) }
     controls.update()
-    outline.render(scene, camera)
+    inks[hero?.painted ? 1 : 0].render(scene, camera)
   }
   loop()
 
+  const drop = (root: THREE.Object3D) => root.traverse(o => { const m = o as THREE.Mesh; m.geometry?.dispose(); const mats = Array.isArray(m.material) ? m.material : m.material ? [m.material] : []; mats.forEach(x => x.dispose()) })
+
   return {
     async update(v) {
-      await hero.ready
+      const turn = ++want
+      let h = hero
+      if (!h || h.painted !== v.painted) { h = new Hero(v.painted); h.group.rotation.y = 0.12 }
+      await h.ready
+      if (turn !== want || !alive) { if (h !== hero) drop(h.group); return } // a newer update took over
+      if (h !== hero) { if (hero) { scene.remove(hero.group); drop(hero.group) } hero = h; scene.add(h.group) }
+      hero.dress(v.shemagh, v.glasses)
       hero.setMuscle(v.muscle); hero.setSkin(v.skin); hero.setOutfit(v.outfit); hero.setScars(v.scars)
       aura.set(v.aura, v.legend)
-      await Promise.allSettled([world.show(v.region), room.update(v), pet.set(v.companion), hero.wear('weapon', v.weapon), hero.wear('head', v.head), hero.wear('cape', v.cape)])
+      await Promise.allSettled([world.show(v.region, v.painted), room.update(v), pet.set(v.companion), hero.wear('weapon', v.weapon), hero.wear('head', v.head), hero.wear('cape', v.cape)])
     },
     view(v) { if (v !== cur) { cur = v; aim() } },
-    celebrate() { hero.celebrate(); aura.pulse(0.6) },
-    evolve() { hero.celebrate(); aura.pulse(1.6) },
+    celebrate() { hero?.celebrate(); aura.pulse(0.6) },
+    evolve() { hero?.celebrate(); aura.pulse(1.6) },
     dispose() {
       alive = false; cancelAnimationFrame(raf); ro.disconnect(); controls.dispose()
-      scene.traverse(o => { const m = o as THREE.Mesh; m.geometry?.dispose(); const mats = Array.isArray(m.material) ? m.material : m.material ? [m.material] : []; mats.forEach(x => x.dispose()) })
+      drop(scene)
       renderer.dispose(); renderer.forceContextLoss(); el.innerHTML = ''
     },
   }

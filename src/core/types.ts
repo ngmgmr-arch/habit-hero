@@ -14,7 +14,7 @@ export interface Badge { id: string; stat: StatId; title: string; day: string }
 export interface Scar { id: string; stat: StatId; day: string; healed: boolean }
 export interface Settings {
   dayStartHour: number; lastChanceTime: string; reason: string; triggers: string[]
-  emergencyActions: string[]; appearance: { skin: string; preset: string }; onboarded: boolean
+  emergencyActions: string[]; appearance: { skin: string; preset: string; hero?: 'anime' | 'painted'; attire?: 'thobe' | 'game'; glasses?: boolean }; onboarded: boolean
   notifications: boolean
 }
 export type GearSlot = 'weapon' | 'outfit' | 'head' | 'cape' | 'companion'

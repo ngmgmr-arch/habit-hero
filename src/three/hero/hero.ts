@@ -5,6 +5,7 @@ import type { MToonMaterial } from '@pixiv/three-vrm'
 import { OUTFITS, paintTop, type OutfitId } from './outfits'
 import { toonMat } from '../toon'
 import { prop } from '../loader'
+import { makePersona, type Persona } from './persona'
 
 const NO_OUTLINE = { outlineParameters: { visible: false } }
 const WAIST = 1.04, TAIL = 0.68
@@ -60,8 +61,12 @@ export class Hero {
   private celebrateT = -1
   private pose = { armed: false }
   ready: Promise<void>
+  /** Resting smile, 0..1. */
+  private smile: number
 
-  constructor() { this.ready = this.load() }
+  private persona?: Persona
+  readonly painted: boolean
+  constructor(painted = false) { this.painted = painted; this.smile = painted ? 0.45 : 0; this.ready = this.load() }
 
   private async load() {
     const loader = new GLTFLoader(); loader.register(p => new VRMLoaderPlugin(p))
@@ -85,6 +90,7 @@ export class Hero {
     this.proportions()
     this.cutTop()
     this.group.add(vrm.scene)
+    if (this.painted) this.persona = makePersona(this)
     vrm.update(0)
   }
 
@@ -131,9 +137,13 @@ export class Hero {
     this.topGeo = { loose: g, fitted, coat }
   }
 
+  /** Painted hero only: scarf instead of bare hair, and glasses. */
+  dress(shemagh: boolean, glasses: boolean) { this.persona?.head(shemagh); this.persona?.glasses(glasses) }
+
   setOutfit(id: OutfitId) {
     if (!this.vrm || id === this.outfit) return
     this.outfit = id
+    this.persona?.thobe(id === 'thobe')
     const o = OUTFITS[id]
     const { map, glow } = paintTop(this.topImage!, o)
     for (const m of this.top) {
@@ -309,7 +319,7 @@ export class Hero {
     if (ex) {
       if (t > this.blinkAt + 0.16) this.blinkAt = t + 2 + Math.random() * 3.5
       const b = t > this.blinkAt ? Math.sin(((t - this.blinkAt) / 0.16) * Math.PI) : 0
-      ex.setValue('blink', Math.max(0, b) * (1 - ce)); ex.setValue('relaxed', ce * 0.6)
+      ex.setValue('blink', Math.max(0, b) * (1 - ce)); ex.setValue('relaxed', Math.max(this.smile, ce * 0.6))
     }
     if (this.celebrateT >= 0) { this.celebrateT += dt; if (this.celebrateT > 1.4) this.celebrateT = -1 }
     this.sway(t)

@@ -20,8 +20,13 @@ const ListEdit = ({ items, onChange, placeholder }: { items: string[]; onChange(
   )
 }
 
+function Choice<T extends string>({ label, value, options, onPick }: { label: string; value: T; options: Array<[T, string]>; onPick(v: T): void }) {
+  return <div class="choice" role="group" aria-label={label}><b class="small">{label}</b><div class="tabs">{options.map(([id, name]) => <button aria-pressed={value === id} class={value === id ? 'on' : ''} onClick={() => onPick(id)}>{name}</button>)}</div></div>
+}
+
 export function More({ s, a }: { s: GameState; a: A }) {
   const st = s.settings
+  const look = st.appearance, setLook = (p: Partial<typeof look>) => a.settings({ appearance: { ...look, ...p } })
   const [msg, setMsg] = useState('')
   const download = () => {
     const blob = new Blob([exportJson(s)], { type: 'application/json' })
@@ -37,6 +42,16 @@ export function More({ s, a }: { s: GameState; a: A }) {
       <div class="title"><h1>عاداتك</h1></div>
       <Habits s={s} save={a.saveHabit} archive={a.archive} />
       <h2 class="sec">الإعدادات</h2>
+      <Panel>
+        <h3>مظهر الشخصية</h3>
+        <Choice label="الشخصية" value={look.hero ?? 'anime'} options={[['anime', 'بطل أنمي'], ['painted', 'مرسوم بالثوب']]} onPick={hero => setLook(hero === 'painted' && !look.hero ? { hero, skin: SKINS[1] } : { hero })} />
+        {look.hero === 'painted' && <>
+          <Choice label="اللبس" value={look.attire ?? 'thobe'} options={[['thobe', 'ثوب وشماغ'], ['game', 'زي مرحلتي']]} onPick={attire => setLook({ attire })} />
+          <Choice label="النظارة" value={look.glasses ? 'on' : 'off'} options={[['off', 'بدون'], ['on', 'نظارة']]} onPick={g => setLook({ glasses: g === 'on' })} />
+        </>}
+        <b class="small">لون البشرة</b>
+        <div class="row gap">{SKINS.map(c => <button class={`swatch ${st.appearance.skin === c ? 'on' : ''}`} style={{ background: c }} aria-label="لون البشرة" onClick={() => setLook({ skin: c })} />)}</div>
+      </Panel>
       <Panel>
         <h3>التذكيرات</h3>
         <button class="big" onClick={a.openReminders}>أضف مواعيدي لتقويم الآيفون</button>
@@ -60,10 +75,6 @@ export function More({ s, a }: { s: GameState; a: A }) {
         <ListEdit items={st.emergencyActions} onChange={x => a.settings({ emergencyActions: x })} placeholder="فعل جديد" />
         <b class="small">محفزاتك</b>
         <ListEdit items={st.triggers} onChange={x => a.settings({ triggers: x })} placeholder="محفّز جديد" />
-      </Panel>
-      <Panel>
-        <h3>مظهر الشخصية</h3>
-        <div class="row gap">{SKINS.map(c => <button class={`swatch ${st.appearance.skin === c ? 'on' : ''}`} style={{ background: c }} aria-label="لون البشرة" onClick={() => a.settings({ appearance: { ...st.appearance, skin: c } })} />)}</div>
       </Panel>
       <Panel>
         <h3>النسخة الاحتياطية</h3>

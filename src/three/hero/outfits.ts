@@ -21,6 +21,7 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
   sand: { ramp: ['#4a3423', '#8f6d48', '#cdac7b'], trim: '#efdcae', coat: true, lining: '#5a2f1d', pants: '#b49a78' },
   crimson: { ramp: ['#23060a', '#6b1420', '#a93440'], trim: '#e3b866', coat: true, lining: '#170609', pauldrons: '#3a3a42' },
   royal: { ramp: ['#8f95a8', '#d9dde6', '#ffffff'], trim: '#d3a853', coat: true, lining: '#24408e', pauldrons: '#d3a853' },
+  thobe: { ramp: ['#a9aebd', '#e6e5e6', '#f8f6f2'], trim: '#c9ccd6', coat: false }, // its cloth is modelled in persona.ts
 }
 
 /** Repaint the CC0 white hoodie texture: cloth ramp from its shading, then seams, zip and trims on top. */

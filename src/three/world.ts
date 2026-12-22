@@ -48,10 +48,19 @@ const LOOKS: Record<RegionId, Look> = {
   },
 }
 
+/** The painted look: clear daylight, fresh greens and big clouds behind the same scenery. */
+const PAINTED: Record<RegionId, Partial<Look> & { cloud: [string, string] }> = {
+  camp: { sky: ['#2f74bd', '#74b5e2', '#e6f0dc', '#6f9a4e'], fog: ['#bcd9d3', 8, 30], ground: '#79a64c', path: '#c9a873', sun: ['#fff0d0', 2.0, 3, 4.5, 3.5], hemi: ['#e2f0f7', '#5f6a38', 1.5], rim: '#fff0c8', cloud: ['#ffffff', '#b9cde4'] },
+  village: { sky: ['#2a78c8', '#69b2e6', '#dff0ee', '#7fa552'], fog: ['#c6dfe0', 9, 32], ground: '#82b04e', path: '#d3b47c', hemi: ['#e4f1f8', '#66703a', 1.5], cloud: ['#ffffff', '#b4cbe6'] },
+  forest: { sky: ['#3a7f9a', '#8cc6bd', '#e7f0c6', '#4f7c45'], fog: ['#a9cfae', 5, 20], ground: '#5d8f45', path: '#a08d5c', hemi: ['#e6f3e0', '#4b5a34', 1.45], cloud: ['#fffdf0', '#bcd8cf'] },
+  mountain: { sky: ['#2c6fbe', '#83bbe6', '#f3ebe0', '#a9bccd'], cloud: ['#ffffff', '#c0cfe6'] },
+  castle: { sky: ['#3b3a80', '#b0709a', '#ffca86', '#5a4658'], fog: ['#c48f8a', 9, 28], cloud: ['#ffe3c4', '#b8789c'] },
+}
+
 /** Everything around the hero: sky, light, ground and scenery for one region of the journey. */
 export class World {
   group = new THREE.Group()
-  private region?: RegionId
+  private shown?: string
   private set?: THREE.Group
   private flames: Array<{ o: THREE.Object3D; light: THREE.PointLight }> = []
   private specks?: { p: THREE.Points; v: number }
@@ -69,21 +78,22 @@ export class World {
     this.group.add(this.hemi, this.sun, this.rim)
   }
 
-  async show(region: RegionId) {
-    if (region === this.region) return
-    this.region = region
-    const L = LOOKS[region], s = this.scene
+  async show(region: RegionId, painted = false) {
+    if (region + painted === this.shown) return
+    this.shown = region + painted
+    const L: Look = painted ? { ...LOOKS[region], ...PAINTED[region] } : LOOKS[region], s = this.scene
     ;(s.background as THREE.Texture | null)?.dispose?.()
     s.background = sky(L.sky); s.fog = new THREE.Fog(L.fog[0], L.fog[1], L.fog[2])
     this.hemi.color.set(L.hemi[0]); this.hemi.groundColor.set(L.hemi[1]); this.hemi.intensity = L.hemi[2]
     this.sun.color.set(L.sun[0]); this.sun.intensity = L.sun[1]; this.sun.position.set(L.sun[2], L.sun[3], L.sun[4])
     this.rim.color.set(L.rim)
     if (this.set) { this.group.remove(this.set); this.set.traverse(o => { if ((o as THREE.Points).isPoints) (o as THREE.Points).geometry.dispose() }) }
-    this.flames = []; this.specks = undefined
+    this.flames = []; this.specks = undefined; this.sky = []
     const g = this.set = new THREE.Group()
     const flat = (r: number, c: string, y: number, sx = 1, sz = 1) => { const m = new THREE.Mesh(new THREE.CircleGeometry(r, 56), toonMat(c)); m.rotation.x = -Math.PI / 2; m.position.y = y; m.scale.set(sx, sz, 1); m.receiveShadow = true; m.material.userData = { outlineParameters: { visible: false } }; g.add(m) }
     flat(30, L.ground, 0); flat(1.9, L.path, 0.006, 1.15, 0.8)
     L.extra?.(g, this)
+    if (painted) this.clouds(g, PAINTED[region].cloud)
     this.group.add(g)
     const put = async ([model, h, x, z, turn = 0]: Place) => { const o = await prop(model, h, 'height'); if (this.set !== g) return; o.position.set(x, 0, z); o.rotation.y = turn; g.add(o) }
     // Scenery is decoration: a model that fails to load must not take the hero down with it.
@@ -101,6 +111,14 @@ export class World {
     const p = new THREE.Points(geo, new THREE.PointsMaterial({ color, map: dot(), size: 0.055, transparent: true, opacity: 0.85, depthWrite: false, userData: { outlineParameters: { visible: false } } }))
     g.add(p); this.specks = { p, v }
   }
+  clouds(g: THREE.Group, tint: [string, string]) {
+    const map = cumulus(tint); this.sky = []
+    for (const [x, y, w, flip] of [[-9.5, 6.6, 15, 1], [9, 8, 17, -1], [0.5, 4.6, 11, -1], [-17, 5, 13, -1], [18, 4.4, 12, 1]]) {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(w, w / 2), new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide, userData: { outlineParameters: { visible: false } } }))
+      m.position.set(x, y, -38); m.scale.x = flip; m.renderOrder = -1; g.add(m); this.sky.push(m)
+    }
+  }
+  private sky: THREE.Mesh[] = []
   peaks(g: THREE.Group) {
     for (const [x, z, h, r] of [[-7.5, -26, 7.4, 5], [1.2, -32, 10.5, 6.2], [9, -27, 8, 5.4], [-15, -34, 9, 7]]) {
       const rock = new THREE.Mesh(new THREE.ConeGeometry(r, h, 7), toonMat('#75839d')), snow = new THREE.Mesh(new THREE.ConeGeometry(r * 0.46, h * 0.44, 7), toonMat('#f4f7ff'))
@@ -124,6 +142,7 @@ export class World {
 
   tick(dt: number) {
     this.t += dt
+    for (const m of this.sky) { m.position.x += dt * 0.05; if (m.position.x > 24) m.position.x = -24 }
     for (const f of this.flames) { const k = Math.sin(this.t * 11) * 0.5 + Math.sin(this.t * 17.3) * 0.5; f.light.intensity = 4 + k; f.o.scale.set(1, 1 + k * 0.035, 1) }
     if (this.specks) {
       const a = this.specks.p.geometry.getAttribute('position') as THREE.BufferAttribute
@@ -137,6 +156,18 @@ function sky(stops: [string, string, string, string]) {
   const c = document.createElement('canvas'); c.width = 4; c.height = 256
   const g = c.getContext('2d')!, l = g.createLinearGradient(0, 0, 0, 256)
   ;[0, 0.36, 0.56, 0.66].forEach((p, i) => l.addColorStop(p, stops[i])); g.fillStyle = l; g.fillRect(0, 0, 4, 256)
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t
+}
+/** One heaped summer cloud: lit puffs on top, cool flat shade below. */
+function cumulus([light, shade]: [string, string]) {
+  const W = 1024, H = 512, c = document.createElement('canvas'); c.width = W; c.height = H
+  const g = c.getContext('2d')!; let seed = 5; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+  const puffs = Array.from({ length: 70 }, () => { const u = rnd() * 2 - 1, top = (1 - u * u) * (0.55 + 0.45 * Math.cos(u * 5 + 0.6)); return [W / 2 + u * W * 0.41, H * 0.8 - rnd() * top * H * 0.58, 26 + (1 - Math.abs(u)) * 52 * (0.5 + rnd() * 0.6)] }).sort((a, b) => a[1] - b[1])
+  const blob = (dx: number, dy: number, k: number, col: string) => { g.fillStyle = col; for (const [x, y, r] of puffs) { g.beginPath(); g.arc(x + dx * r, y + dy * r, r * k, 0, 7); g.fill() } }
+  g.filter = 'blur(2px)'; blob(0, 0, 1, shade); g.filter = 'blur(3px)'
+  for (const [x, y, r] of puffs) { const l = g.createRadialGradient(x + r * 0.3, y - r * 0.35, r * 0.1, x + r * 0.2, y - r * 0.2, r * 0.95); l.addColorStop(0, light); l.addColorStop(0.62, light); l.addColorStop(1, `${light}00`); g.globalAlpha = Math.max(0.12, Math.min(1, (H * 0.8 - y) / (H * 0.2))); g.fillStyle = l; g.beginPath(); g.arc(x + r * 0.2, y - r * 0.2, r, 0, 7); g.fill() }
+  g.globalAlpha = 1; g.filter = 'none'; g.globalCompositeOperation = 'destination-out'
+  const f = g.createLinearGradient(0, H * 0.74, 0, H * 0.94); f.addColorStop(0, 'rgba(0,0,0,0)'); f.addColorStop(1, '#000'); g.fillStyle = f; g.fillRect(0, H * 0.74, W, H)
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t
 }
 let dotTex: THREE.Texture | undefined

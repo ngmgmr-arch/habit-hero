@@ -25,4 +25,16 @@ describe('visuals', () => {
     const v = deriveVisuals(s)
     expect(v.scars).toBe(1); expect(v.badges).toBe(1); expect(v.aura).toBeCloseTo(0.5)
   })
+  it('the stock hero is untouched by thobe and glasses settings', () => {
+    const s = base(); s.settings.appearance.attire = 'thobe'; s.settings.appearance.glasses = true
+    expect(deriveVisuals(s)).toMatchObject({ painted: false, outfit: 'hoodie', shemagh: false, glasses: false })
+  })
+  it('the painted hero wears thobe and shemagh until gear replaces them', () => {
+    const s = base(); s.settings.appearance.hero = 'painted'
+    expect(deriveVisuals(s)).toMatchObject({ painted: true, outfit: 'thobe', shemagh: true })
+    s.gear.equipped = { head: 'crown' }; expect(deriveVisuals(s)).toMatchObject({ outfit: 'thobe', shemagh: false, head: 'crown' })
+    s.gear.equipped = { outfit: 'crimson' }; expect(deriveVisuals(s)).toMatchObject({ outfit: 'crimson', shemagh: false })
+    s.gear.equipped = {}; s.settings.appearance.attire = 'game'; s.settings.appearance.glasses = true
+    expect(deriveVisuals(s)).toMatchObject({ outfit: 'hoodie', shemagh: false, glasses: true })
+  })
 })
