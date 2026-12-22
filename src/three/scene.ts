@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { OutlineEffect } from 'three/examples/jsm/effects/OutlineEffect.js'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { Hero } from './hero/hero'
+import { DrawnHero } from './hero/drawn'
 import { Aura } from './aura'
 import { Companion } from './companion'
 import { Room } from './room'
@@ -26,10 +27,10 @@ export function createScene(el: HTMLElement): HeroScene {
 
   const scene = new THREE.Scene()
   const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 60)
-  // Black ink for the anime hero, thinner brown pencil for the painted one.
+  // Black ink for the anime hero, thinner brown pencil around the drawn one.
   const inks = [new OutlineEffect(renderer, { defaultThickness: 0.0035, defaultColor: [0.04, 0.04, 0.06] }), new OutlineEffect(renderer, { defaultThickness: 0.0028, defaultColor: [0.12, 0.07, 0.05] })]
   const world = new World(scene), room = new Room(), pet = new Companion(), aura = new Aura()
-  let hero: Hero | undefined, want = 0
+  let hero: Hero | DrawnHero | undefined, want = 0
   scene.add(world.group, room.group, pet.group, aura.group)
 
   const controls = new OrbitControls(camera, renderer.domElement)
@@ -58,24 +59,24 @@ export function createScene(el: HTMLElement): HeroScene {
     timer.update()
     if (!el.clientHeight || document.hidden) return // another tab is showing: save the battery
     const dt = Math.min(0.05, timer.getDelta())
-    hero?.tick(dt); room.tick(dt); pet.tick(dt)
+    hero?.tick(dt); if (hero instanceof DrawnHero) hero.face(camera); room.tick(dt); pet.tick(dt)
     if (!calm.matches) { world.tick(dt); aura.tick(dt) }
     controls.update()
     inks[hero?.painted ? 1 : 0].render(scene, camera)
   }
   loop()
 
-  const drop = (root: THREE.Object3D) => root.traverse(o => { const m = o as THREE.Mesh; m.geometry?.dispose(); const mats = Array.isArray(m.material) ? m.material : m.material ? [m.material] : []; mats.forEach(x => x.dispose()) })
+  const drop = (root: THREE.Object3D) => root.traverse(o => { const m = o as THREE.Mesh; m.geometry?.dispose(); const mats = Array.isArray(m.material) ? m.material : m.material ? [m.material] : []; mats.forEach(x => { if (x instanceof THREE.MeshBasicMaterial) x.map?.dispose(); x.dispose() }) })
 
   return {
     async update(v) {
       const turn = ++want
       let h = hero
-      if (!h || h.painted !== v.painted) { h = new Hero(v.painted); h.group.rotation.y = 0.12 }
+      if (!h || h.painted !== v.painted) { h = v.painted ? new DrawnHero() : new Hero(); h.group.rotation.y = 0.12 }
       await h.ready
       if (turn !== want || !alive) { if (h !== hero) drop(h.group); return } // a newer update took over
       if (h !== hero) { if (hero) { scene.remove(hero.group); drop(hero.group) } hero = h; scene.add(h.group) }
-      hero.dress(v.shemagh, v.glasses)
+      if (hero instanceof DrawnHero) hero.dress(v.shemagh, v.glasses)
       hero.setMuscle(v.muscle); hero.setSkin(v.skin); hero.setOutfit(v.outfit); hero.setScars(v.scars)
       aura.set(v.aura, v.legend)
       await Promise.allSettled([world.show(v.region, v.painted), room.update(v), pet.set(v.companion), hero.wear('weapon', v.weapon), hero.wear('head', v.head), hero.wear('cape', v.cape)])

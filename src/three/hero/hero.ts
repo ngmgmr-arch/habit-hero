@@ -5,7 +5,6 @@ import type { MToonMaterial } from '@pixiv/three-vrm'
 import { OUTFITS, paintTop, type OutfitId } from './outfits'
 import { toonMat } from '../toon'
 import { prop } from '../loader'
-import { makePersona, type Persona } from './persona'
 
 const NO_OUTLINE = { outlineParameters: { visible: false } }
 const WAIST = 1.04, TAIL = 0.68
@@ -61,12 +60,8 @@ export class Hero {
   private celebrateT = -1
   private pose = { armed: false }
   ready: Promise<void>
-  /** Resting smile, 0..1. */
-  private smile: number
-
-  private persona?: Persona
-  readonly painted: boolean
-  constructor(painted = false) { this.painted = painted; this.smile = painted ? 0.12 : 0; this.ready = this.load() }
+  readonly painted = false
+  constructor() { this.ready = this.load() }
 
   private async load() {
     const loader = new GLTFLoader(); loader.register(p => new VRMLoaderPlugin(p))
@@ -90,7 +85,6 @@ export class Hero {
     this.proportions()
     this.cutTop()
     this.group.add(vrm.scene)
-    if (this.painted) this.persona = makePersona(this)
     vrm.update(0)
   }
 
@@ -137,13 +131,9 @@ export class Hero {
     this.topGeo = { loose: g, fitted, coat }
   }
 
-  /** Painted hero only: scarf instead of bare hair, and glasses. */
-  dress(shemagh: boolean, glasses: boolean) { this.scarf = shemagh; this.hangCape(); this.persona?.head(shemagh); this.persona?.glasses(glasses) }
-
   setOutfit(id: OutfitId) {
     if (!this.vrm || id === this.outfit) return
     this.outfit = id
-    this.persona?.thobe(id === 'thobe')
     const o = OUTFITS[id]
     const { map, glow } = paintTop(this.topImage!, o)
     for (const m of this.top) {
@@ -243,10 +233,6 @@ export class Hero {
     token.holder = this.attach(this.bone(slot === 'weapon' ? 'rightHand' : slot === 'head' ? 'head' : 'upperChest')!, o)
   }
 
-  private scarf = false
-  private cape?: THREE.Object3D
-  /** Under a shemagh the cloak starts lower and lies closer, so the cloth covers its top edge. */
-  private hangCape() { const k = this.scarf && this.painted ? 1 : 0; this.cape?.position.set(0, 0.13 - 0.1 * k, 0); this.cape?.scale.set(1 - 0.06 * k, 1 - 0.08 * k, 1 - 0.08 * k) }
   private makeCape(id: string) {
     const [color, lining, trimC] = CAPES[id] ?? CAPES.cape_black
     const COLS = 26, ROWS = 20, H = 1.12, v: number[] = [], ix: number[] = []
@@ -263,7 +249,7 @@ export class Hero {
     const hi: number[] = []; for (let c = 0; c < COLS; c++) { const i = (ROWS - 1) * (COLS + 1) + c; hi.push(i, i + 1, i + COLS + 1, i + 1, i + COLS + 2, i + COLS + 1) } hem.setIndex(hi)
     const hemM = new THREE.Mesh(hem, toonMat(trimC, { side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }))
     for (const s of [-1, 1]) { const pin = new THREE.Mesh(new THREE.SphereGeometry(0.012, 12, 8), toonMat(trimC)); pin.position.set(s * 0.15, 0.0, 0.05); g.add(pin) }
-    g.add(out, inn, hemM); this.cape = g; this.hangCape()
+    g.add(out, inn, hemM); g.position.set(0, 0.13, 0)
     this.capeCloth = { mesh: out, rest: new Float32Array(v) }
     return g
   }
@@ -271,8 +257,7 @@ export class Hero {
   setSkin(hex: string) {
     const base = new THREE.Color('#f1c9a5'), want = new THREE.Color(hex)
     const k = new THREE.Color(Math.min(1, want.r / base.r), Math.min(1, want.g / base.g), Math.min(1, want.b / base.b))
-    if (this.painted) k.multiply(new THREE.Color(1, 0.93, 0.76)) // golden film skin
-    for (const m of this.skin) { if (m.isOutline) continue; m.color.copy(k); m.shadeColorFactor.setRGB(0.97, this.painted ? 0.8 : 0.76, this.painted ? 0.72 : 0.8, THREE.SRGBColorSpace).multiply(k) }
+    for (const m of this.skin) { if (m.isOutline) continue; m.color.copy(k); m.shadeColorFactor.setRGB(0.97, 0.76, 0.8, THREE.SRGBColorSpace).multiply(k) }
   }
 
   setMuscle(k: number) {
@@ -324,7 +309,7 @@ export class Hero {
     if (ex) {
       if (t > this.blinkAt + 0.16) this.blinkAt = t + 2 + Math.random() * 3.5
       const b = t > this.blinkAt ? Math.sin(((t - this.blinkAt) / 0.16) * Math.PI) : 0
-      ex.setValue('blink', Math.max(0, b) * (1 - ce)); ex.setValue('relaxed', Math.max(this.smile, ce * 0.6))
+      ex.setValue('blink', Math.max(0, b) * (1 - ce)); ex.setValue('relaxed', ce * 0.6)
     }
     if (this.celebrateT >= 0) { this.celebrateT += dt; if (this.celebrateT > 1.4) this.celebrateT = -1 }
     this.sway(t)
