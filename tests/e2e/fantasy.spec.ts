@@ -15,14 +15,14 @@ const patch = async (page: Page, p: object) => {
 const saved = (page: Page) => page.evaluate(k => JSON.parse(localStorage.getItem(k)!), KEY)
 const days = (n: number) => Array.from({ length: n }, (_, i) => `2026-01-${String(i + 1).padStart(2, '0')}`)
 
-test('three habits make a step; the seventh opens the village chest', async ({ page }) => {
+test('three habits make a step; the seventh opens the Riyadh chest', async ({ page }) => {
   await start(page)
   await patch(page, { journey: { days: days(6), opened: [] } })
   for (const i of [0, 1, 2]) await page.locator('.check').nth(i).click()
-  await expect(page.locator('.moment.region')).toContainText('القرية')
+  await expect(page.locator('.moment.region')).toContainText('الرياض')
   await page.locator('.moment').click()
   await page.locator('.nav button', { hasText: 'الرحلة' }).click()
-  await page.getByRole('button', { name: 'افتح صندوق القرية' }).click()
+  await page.getByRole('button', { name: 'افتح صندوق الرياض' }).click()
   await expect(page.locator('.loot')).toContainText('ذئب')
   expect((await saved(page)).gear.owned).toEqual(['wolf'])
 })

@@ -62,7 +62,7 @@ p { margin:0; }
 .bar { height:7px; background:#0b1112; border-radius:9px; overflow:hidden; margin-top:6px; } .bar .fill { height:100%; border-radius:9px; transition:width .5s ease; }
 
 .map-frame { border:1px solid var(--edge); border-radius:5px; overflow:hidden; } .map { display:block; width:100%; height:auto; }
-.node circle { stroke-width:2.5; } .node svg { fill:currentColor; } .node text { font:700 16px var(--display); paint-order:stroke; stroke:#121b1c; stroke-width:4px; fill:var(--parch); }
+.node circle { stroke-width:2.5; } .node svg { fill:currentColor; } .sea text { font:600 12px var(--display); fill:#8fc0cc; opacity:.8; } .node text { font:700 14px var(--display); paint-order:stroke; stroke:#121b1c; stroke-width:4px; fill:var(--parch); }
 .node.here { color:#241a05; } .node.here circle { fill:var(--gold); stroke:var(--gold2); } .node.past { color:var(--gold2); } .node.past circle { fill:#5c4a25; stroke:var(--gold2); } .node.far { color:#8a9284; } .node.far circle { fill:#1d2a2c; stroke:#5a5440; } .node.far text { fill:#b9bbab; }
 .me { color:#2b1206; } .me circle { fill:var(--ember); stroke:var(--gold2); stroke-width:2.5; } .me svg { fill:currentColor; }
 .rows { padding:4px 14px; } .line { width:100%; display:flex; align-items:center; gap:12px; min-height:54px; padding:9px 0; } .line + .line { border-top:1px solid var(--hair); }
@@ -115,3 +115,4 @@ blockquote { margin:10px 0; padding:12px 14px; background:var(--panel2); border-
 @media (prefers-reduced-motion:reduce) { *, ::before, ::after { animation-duration:.01ms !important; transition-duration:.01ms !important; } }
 .choice { margin-bottom:14px; } .choice .tabs button { flex:1 1 0; }
 .stage::before { content:''; position:absolute; inset:0 0 auto; height:130px; background:linear-gradient(rgba(10,18,20,.62), transparent); pointer-events:none; z-index:1; }
+.city { position:absolute; inset-inline-start:18px; bottom:30px; z-index:2; display:flex; gap:6px; align-items:center; font:700 1rem var(--display); color:var(--parch); text-shadow:0 1px 5px #000, 0 0 2px #000; pointer-events:none; }

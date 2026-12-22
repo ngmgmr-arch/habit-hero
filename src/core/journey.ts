@@ -1,16 +1,19 @@
 import type { GameState } from './types'
 import { activeHabits, clone, isDone } from './engine'
 
-export type RegionId = 'camp' | 'village' | 'forest' | 'mountain' | 'castle'
+export type RegionId = 'buraydah' | 'riyadh' | 'khobar' | 'abha' | 'jeddah' | 'makkah' | 'madinah' | 'alula'
 /** A step is a day with at least half the active habits done. Steps are never taken back by slips or absence. */
-export const REGIONS: Array<{ id: RegionId; name: string; to: string; at: number }> = [
-  { id: 'camp', name: 'المخيم', to: 'المخيم', at: 0 },
-  { id: 'village', name: 'القرية', to: 'القرية', at: 7 },
-  { id: 'forest', name: 'الغابة', to: 'الغابة', at: 21 },
-  { id: 'mountain', name: 'ممر الجبل', to: 'ممر الجبل', at: 45 },
-  { id: 'castle', name: 'القلعة', to: 'القلعة', at: 90 },
+export const REGIONS: Array<{ id: RegionId; name: string; sight: string; at: number }> = [
+  { id: 'buraydah', name: 'بريدة', sight: 'برج المياه وسوق التمور', at: 0 },
+  { id: 'riyadh', name: 'الرياض', sight: 'برج المملكة والفيصلية وقصر المصمك', at: 7 },
+  { id: 'khobar', name: 'الخبر', sight: 'جسر الملك فهد وبرج الخبر ومركز إثراء', at: 14 },
+  { id: 'abha', name: 'أبها', sight: 'جبال السروات وبيوت رجال ألمع', at: 21 },
+  { id: 'jeddah', name: 'جدة', sight: 'النافورة ومسجد الرحمة وجدة البلد', at: 45 },
+  { id: 'makkah', name: 'مكة المكرمة', sight: 'منارات المسجد الحرام وبرج الساعة', at: 60 },
+  { id: 'madinah', name: 'المدينة المنورة', sight: 'القبة الخضراء ومظلات المسجد النبوي', at: 75 },
+  { id: 'alula', name: 'العلا', sight: 'جبل الفيل وقصر الفريد', at: 90 },
 ]
-/** After the castle a supply chest arrives every LOOP steps. */
+/** After the last city a supply chest arrives every LOOP steps. */
 export const LOOP = 30
 
 export function dayCounts(s: GameState, day: string): boolean {
@@ -39,15 +42,19 @@ export function regionOf(steps: number) {
 export function nextStop(steps: number): { name: string; at: number; left: number } {
   const r = REGIONS.find(x => x.at > steps)
   const at = r ? r.at : 90 + (Math.floor((steps - 90) / LOOP) + 1) * LOOP
-  return { name: r ? r.to : 'صندوق المؤن', at, left: at - steps }
+  return { name: r ? r.name : 'صندوق المؤن', at, left: at - steps }
 }
 
 export interface Chest { id: string; at: number; name: string; gold: number; items: string[] }
+/** Chest ids are kept in saves: the older ones still carry the names of the places these cities replaced. */
 const REGION_CHESTS: Chest[] = [
-  { id: 'village', at: 7, name: 'صندوق القرية', gold: 50, items: ['wolf'] },
-  { id: 'forest', at: 21, name: 'صندوق الغابة', gold: 100, items: ['cape_forest'] },
-  { id: 'mountain', at: 45, name: 'صندوق الجبل', gold: 150, items: ['royal'] },
-  { id: 'castle', at: 90, name: 'صندوق القلعة', gold: 300, items: ['crown', 'sword_gold'] },
+  { id: 'village', at: 7, name: 'صندوق الرياض', gold: 50, items: ['wolf'] },
+  { id: 'khobar', at: 14, name: 'صندوق الخبر', gold: 75, items: [] },
+  { id: 'forest', at: 21, name: 'صندوق أبها', gold: 100, items: ['cape_forest'] },
+  { id: 'mountain', at: 45, name: 'صندوق جدة', gold: 150, items: ['royal'] },
+  { id: 'makkah', at: 60, name: 'صندوق مكة', gold: 200, items: [] },
+  { id: 'madinah', at: 75, name: 'صندوق المدينة', gold: 200, items: [] },
+  { id: 'castle', at: 90, name: 'صندوق العلا', gold: 300, items: ['crown', 'sword_gold'] },
 ]
 export function chestsFor(steps: number): Chest[] {
   const list = [...REGION_CHESTS]

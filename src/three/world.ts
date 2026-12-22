@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { prop } from './loader'
 import { toonMat } from './toon'
+import { buildCity } from './cities'
 import type { RegionId } from '../core/journey'
 
 type Place = [model: string, height: number, x: number, z: number, turn?: number]
@@ -8,61 +9,66 @@ interface Look {
   sky: [string, string, string, string] // zenith, upper, horizon, below
   fog: [string, number, number]; ground: string; path: string
   sun: [string, number, number, number, number]; hemi: [string, string, number]; rim: string
-  places: Place[]; extra?: (g: THREE.Group, w: World) => void
+  places?: Place[]; motes?: string
 }
-const grass = (spots: number[][], model = 'Grass_2', h = 0.2): Place[] => spots.map(([x, z], i) => [model, h, x, z, i])
-const G = [[-0.9, 1.5], [1.5, 1.2], [0.9, -2], [-2.2, 0.9], [2.1, 0.9], [-0.2, -1.9], [-2.7, -0.4], [2.8, -0.6]]
+const G = [[-0.9, 1.5], [1.5, 1.2], [0.9, -2], [-2.2, 0.9], [2.1, 0.9], [-0.2, -1.9], [-2.7, -0.4], [2.8, -0.6], [-1.6, -3.4], [1.9, -3.2]]
+const tufts = (n: number, model = 'Grass_2', h = 0.2): Place[] => G.slice(0, n).map(([x, z], i) => [model, h, x, z, i])
 
+/** The anime hero crosses the kingdom in golden and evening light. */
 const LOOKS: Record<RegionId, Look> = {
-  camp: {
-    sky: ['#101f2b', '#2c5360', '#cf8650', '#24362f'], fog: ['#2f5058', 6, 17], ground: '#486039', path: '#806a4a',
-    sun: ['#ffd7a3', 1.76, 3, 4.5, 3.5], hemi: ['#bcd6de', '#3b3a26', 1.35], rim: '#7fc4d8',
-    places: [['Tent', 1.75, 1.75, -1.9, -0.5], ['PineTree_1', 4.3, -2.4, -3.4], ['PineTree_3', 3.7, -3.7, -2.4, 1], ['PineTree_4', 5, 0.1, -5, 2], ['CommonTree_2', 4, 3.5, -4.3], ['PineTree_1', 5.2, -1.3, -6.2, 1], ['PineTree_3', 4.8, 2.1, -6.6, 2],
-      ['Rock_Moss_1', 0.6, -2.3, -1.2], ['Rock_Moss_4', 0.4, 2.5, 0], ['Bush_1', 0.55, -1.9, -2.1], ['WoodLog_Moss', 0.24, -1.9, -0.2, 0.5], ['Crate', 0.45, 2.6, -0.8, 0.3], ...grass(G)],
-    extra: (g, w) => w.fire(g, -1.02, -0.15),
+  buraydah: {
+    sky: ['#3d6f9e', '#8fb8c9', '#ffd9a0', '#d9b37c'], fog: ['#efcf9f', 16, 62], ground: '#dfc094', path: '#cfa877',
+    sun: ['#ffe2b0', 1.95, 3.5, 4.5, 3], hemi: ['#f3ead6', '#7d6238', 1.4], rim: '#ffe0a8',
   },
-  village: {
-    sky: ['#2b4c7a', '#6f9fc4', '#f4cfa0', '#6b7a52'], fog: ['#b9c4b4', 8, 24], ground: '#6d8a45', path: '#b59a6c',
-    sun: ['#ffe9c4', 2.00, 3.5, 4.5, 3], hemi: ['#dbe9f2', '#5d5a34', 1.45], rim: '#ffe0b0',
-    places: [['Inn', 4.2, 2.7, -4.6, -0.5], ['House_1', 3.2, -2.9, -4.2, 0.6], ['House_2', 3.1, 0, -7.4], ['Well', 1.25, -1.85, -1.5, 0.4], ['Cart', 0.95, 2.1, -1.2, -0.7], ['Barrel', 0.55, 1.35, -2.1], ['CommonTree_2', 3.6, -4.4, -2.6], ['BirchTree_1', 3.6, 4.3, -2.6],
-      ['Fence', 0.6, -2.7, -0.4, 1.3], ['Fence', 0.6, 2.9, 0.2, -1.2], ...grass(G), ...grass([[-1.6, 0.9], [2.4, 0.5]], 'Flowers', 0.26)],
+  riyadh: {
+    sky: ['#1f2a56', '#7a5a8c', '#ffae72', '#c98f66'], fog: ['#d99a7c', 16, 60], ground: '#d6b48a', path: '#c39c70',
+    sun: ['#ffd2a0', 1.9, 3.5, 4.2, 3], hemi: ['#ecd9e4', '#6b4f3a', 1.45], rim: '#ffb98a',
   },
-  forest: {
-    sky: ['#0b1f22', '#174441', '#7fb08a', '#12241f'], fog: ['#3f7565', 4, 14], ground: '#2f5238', path: '#5b5a3c',
-    sun: ['#fff0d8', 1.75, 2, 5, 2.5], hemi: ['#d5e6dc', '#33402f', 1.3], rim: '#8ff0c4',
-    places: [['Willow_2', 5, -2.6, -3], ['PineTree_1', 6, 2.6, -3.4], ['PineTree_4', 6.4, 0.6, -4.6, 1], ['CommonTree_2', 5, -0.9, -5.6, 2], ['PineTree_3', 6, -4.2, -4.6], ['BirchTree_1', 5, 4.2, -4.8], ['TreeStump_Moss', 0.45, -1.8, -1], ['WoodLog_Moss', 0.32, 1.9, -1.1, -0.6], ['Rock_Moss_1', 0.9, 2.5, -0.4], ['Rock_Moss_4', 0.5, -2.5, 0.1], ['Bush_1', 0.7, -1.2, -2.2], ['Bush_1', 0.6, 1.2, -2.3, 2],
-      ...grass(G, 'Grass_2', 0.28), ...grass([[-1.7, 0.8], [1.9, 1], [0.4, -2.2]], 'Flowers', 0.3)],
-    extra: (g, w) => w.motes(g, '#c8ffb0'),
+  khobar: {
+    sky: ['#26558f', '#6fa9cf', '#ffe3bd', '#4f9fbc'], fog: ['#cfe0dc', 18, 66], ground: '#e3c897', path: '#cdb07c',
+    sun: ['#fff0cf', 1.95, 3, 4.5, 3.5], hemi: ['#e2f1f7', '#7a6d4a', 1.45], rim: '#c8f0ff',
   },
-  mountain: {
-    sky: ['#1d2f52', '#5b7ea8', '#e9c9c4', '#8794a8'], fog: ['#a9b6cc', 9, 52], ground: '#c9d3e0', path: '#93a0b4',
-    sun: ['#ffe6d2', 1.84, -3, 4.5, 3.5], hemi: ['#dfe9ff', '#7d889e', 1.4], rim: '#ffd2c0',
-    places: [['PineTree_Snow_1', 3.8, -2.7, -3], ['PineTree_Snow_3', 3.2, 2.9, -2.8], ['PineTree_Snow_1', 4.4, 3.8, -4.6, 1], ['PineTree_Snow_3', 4, -4, -4.6, 2], ['Rock_Snow_1', 1.5, 1.9, -1.7], ['Rock_Snow_3', 1.1, -2, -1.4], ['Rock_Snow_3', 0.45, 2.5, 0.3, 1], ['Rock_Snow_1', 0.4, -2.4, 0.6, 2]],
-    extra: (g, w) => { w.peaks(g); w.motes(g, '#ffffff', -0.35) },
+  abha: {
+    sky: ['#2b5a86', '#7ea9bb', '#e8ecd8', '#6f9560'], fog: ['#c6d8d0', 12, 46], ground: '#6f9a4c', path: '#a3895e',
+    sun: ['#fff0d2', 1.9, 3, 4.5, 3.5], hemi: ['#e2efe8', '#4b5a34', 1.45], rim: '#e8ffd8', motes: '#ffffff',
+    places: [['PineTree_3', 2.2, -1.9, -8.4], ['PineTree_1', 2.5, -3.9, -6.2, 1], ['PineTree_4', 2.4, 1.6, -8.6, 2], ['Bush_1', 0.5, -2.1, -1.9], ['Bush_1', 0.45, 2.3, -2.2, 2], ['Rock_Moss_1', 0.5, 2.5, -0.6], ...tufts(10), ...tufts(5, 'Flowers', 0.27).map(([m, h, x, z, t]) => [m, h, x + 0.45, z - 0.5, t] as Place)],
   },
-  castle: {
-    sky: ['#150f2c', '#4a2f63', '#f0a35e', '#3a2c3a'], fog: ['#6d4a5e', 8, 24], ground: '#6b6672', path: '#8d8794',
-    sun: ['#ffcf97', 1.84, 3, 4.2, 3.4], hemi: ['#d9c9ec', '#4a4152', 1.35], rim: '#c89bff',
-    places: [['Banner', 2, -1.75, -1.75], ['Banner', 2, 1.75, -1.75], ['Torch', 1.2, -2.5, -0.7], ['Torch', 1.2, 2.5, -0.7]],
-    extra: (g, w) => { w.castle(g); w.motes(g, '#ffcf8a') },
+  jeddah: {
+    sky: ['#2a2f66', '#9a5f8e', '#ffb37a', '#3f86a0'], fog: ['#e3a78c', 18, 66], ground: '#dcc096', path: '#c4a274',
+    sun: ['#ffd5a6', 1.95, 3, 4.2, 3.4], hemi: ['#f0dde6', '#6d5540', 1.45], rim: '#ffb0a0',
+  },
+  makkah: {
+    sky: ['#1a2650', '#5d6ea0', '#f7cfa8', '#b9a58e'], fog: ['#d8c0ad', 18, 66], ground: '#e4dfd4', path: '#cfc7b8',
+    sun: ['#ffeccc', 1.8, 3, 4.6, 3.4], hemi: ['#eae6f2', '#8a8070', 1.4], rim: '#fff0cc', motes: '#ffe9b0',
+  },
+  madinah: {
+    sky: ['#24406e', '#7d9fbe', '#ffe0b4', '#c9ab8c'], fog: ['#e6cfb2', 18, 66], ground: '#e6dccb', path: '#d3c4ab',
+    sun: ['#ffebc8', 1.8, 3, 4.6, 3.4], hemi: ['#ecebf0', '#8c7c66', 1.4], rim: '#e4ffe4', motes: '#fff3c8',
+  },
+  alula: {
+    sky: ['#1b1a45', '#7b4a80', '#ff9d62', '#c57a4e'], fog: ['#d98a68', 16, 60], ground: '#d3a47c', path: '#bf8c62',
+    sun: ['#ffc890', 1.9, 3, 4.2, 3.4], hemi: ['#e9cfe0', '#6b4430', 1.45], rim: '#ffa878', motes: '#ffcf8a',
   },
 }
 
-/** The painted look: clear daylight, fresh greens and big clouds behind the same scenery. */
+/** The painted hero walks the same cities in clear daylight under heaped clouds. */
 const PAINTED: Record<RegionId, Partial<Look> & { cloud: [string, string] }> = {
-  camp: { sky: ['#2f74bd', '#74b5e2', '#e6f0dc', '#6f9a4e'], fog: ['#bcd9d3', 8, 30], ground: '#79a64c', path: '#c9a873', sun: ['#fff0d0', 2.0, 3, 4.5, 3.5], hemi: ['#e2f0f7', '#5f6a38', 1.5], rim: '#fff0c8', cloud: ['#ffffff', '#b9cde4'] },
-  village: { sky: ['#2a78c8', '#69b2e6', '#dff0ee', '#7fa552'], fog: ['#c6dfe0', 9, 32], ground: '#82b04e', path: '#d3b47c', hemi: ['#e4f1f8', '#66703a', 1.5], cloud: ['#ffffff', '#b4cbe6'] },
-  forest: { sky: ['#3a7f9a', '#8cc6bd', '#e7f0c6', '#4f7c45'], fog: ['#a9cfae', 5, 20], ground: '#5d8f45', path: '#a08d5c', hemi: ['#e6f3e0', '#4b5a34', 1.45], cloud: ['#fffdf0', '#bcd8cf'] },
-  mountain: { sky: ['#2c6fbe', '#83bbe6', '#f3ebe0', '#a9bccd'], cloud: ['#ffffff', '#c0cfe6'] },
-  castle: { sky: ['#3b3a80', '#b0709a', '#ffca86', '#5a4658'], fog: ['#c48f8a', 9, 28], cloud: ['#ffe3c4', '#b8789c'] },
+  buraydah: { sky: ['#2b7ccb', '#74b8e6', '#f2ecd2', '#e2bf86'], fog: ['#f0ddb8', 18, 66], cloud: ['#ffffff', '#c3d2e4'] },
+  riyadh: { sky: ['#2a72c4', '#78b2e2', '#f6e8cc', '#d6b07c'], fog: ['#ecdcc0', 18, 66], hemi: ['#e9eef4', '#7a5f42', 1.5], cloud: ['#ffffff', '#c0cfe4'] },
+  khobar: { sky: ['#2378cc', '#6cb8ea', '#e2f3f3', '#5fb0c8'], fog: ['#d8ecec', 20, 70], cloud: ['#ffffff', '#b8d0e8'] },
+  abha: { sky: ['#2f7cc4', '#84c0e4', '#eef4e4', '#7ba564'], fog: ['#d3e6dc', 13, 50], ground: '#7bab50', cloud: ['#ffffff', '#c2d4e2'] },
+  jeddah: { sky: ['#2476c8', '#70b6e6', '#fbecd4', '#4fa6c4'], fog: ['#e8e6da', 20, 70], cloud: ['#ffffff', '#bfd0e6'], hemi: ['#e9f0f4', '#7a6448', 1.5] },
+  makkah: { sky: ['#2d74c0', '#86bbe4', '#f8efdc', '#cfc3ae'], fog: ['#eee6d6', 20, 70], cloud: ['#ffffff', '#cad5e4'] },
+  madinah: { sky: ['#2a78c6', '#7cbae8', '#f8f0da', '#d8c4a4'], fog: ['#f0e6d0', 20, 70], cloud: ['#ffffff', '#c6d4e6'] },
+  alula: { sky: ['#2f66b4', '#8fa8d8', '#ffd2a0', '#d8935e'], fog: ['#efbf98', 18, 64], cloud: ['#fff1e0', '#d3a9b4'] },
 }
 
-/** Everything around the hero: sky, light, ground and scenery for one region of the journey. */
+/** Everything around the hero: sky, light, ground and landmarks for one city of the journey. */
 export class World {
   group = new THREE.Group()
   private shown?: string
   private set?: THREE.Group
-  private flames: Array<{ o: THREE.Object3D; light: THREE.PointLight }> = []
+  private moves: Array<(t: number) => void> = []
   private specks?: { p: THREE.Points; v: number }
   private hemi = new THREE.HemisphereLight()
   private sun = new THREE.DirectionalLight()
@@ -81,29 +87,31 @@ export class World {
   async show(region: RegionId, painted = false) {
     if (region + painted === this.shown) return
     this.shown = region + painted
-    const L: Look = painted ? { ...LOOKS[region], ...PAINTED[region] } : LOOKS[region], s = this.scene
+    const L: Look = painted ? { ...LOOKS[region], sun: ['#fff5e6', 1.75, 3.2, 4.5, 3.2], ...PAINTED[region] } : LOOKS[region], s = this.scene
     ;(s.background as THREE.Texture | null)?.dispose?.()
     s.background = sky(L.sky); s.fog = new THREE.Fog(L.fog[0], L.fog[1], L.fog[2])
     this.hemi.color.set(L.hemi[0]); this.hemi.groundColor.set(L.hemi[1]); this.hemi.intensity = L.hemi[2]
     this.sun.color.set(L.sun[0]); this.sun.intensity = L.sun[1]; this.sun.position.set(L.sun[2], L.sun[3], L.sun[4])
     this.rim.color.set(L.rim)
-    if (this.set) { this.group.remove(this.set); this.set.traverse(o => { if ((o as THREE.Points).isPoints) (o as THREE.Points).geometry.dispose() }) }
-    this.flames = []; this.specks = undefined; this.sky = []
+    if (this.set) {
+      this.group.remove(this.set)
+      // Models from files are shared with later visits; everything built here is ours to free.
+      this.set.traverse(o => { const m = o as THREE.Mesh; if (!m.userData.own) return; m.geometry.dispose(); const mat = m.material as THREE.MeshBasicMaterial; mat.map?.dispose(); mat.dispose() })
+    }
+    this.specks = undefined; this.sky = []
     const g = this.set = new THREE.Group()
     const flat = (r: number, c: string, y: number, sx = 1, sz = 1) => { const m = new THREE.Mesh(new THREE.CircleGeometry(r, 56), toonMat(c)); m.rotation.x = -Math.PI / 2; m.position.y = y; m.scale.set(sx, sz, 1); m.receiveShadow = true; m.material.userData = { outlineParameters: { visible: false } }; g.add(m) }
     flat(30, L.ground, 0); flat(1.9, L.path, 0.006, 1.15, 0.8)
-    L.extra?.(g, this)
+    this.moves = buildCity(region, g)
     if (painted) this.clouds(g, PAINTED[region].cloud)
+    g.traverse(o => { o.userData.own = !!(o as THREE.Mesh).geometry })
+    if (L.motes) this.motes(g, L.motes)
     this.group.add(g)
     const put = async ([model, h, x, z, turn = 0]: Place) => { const o = await prop(model, h, 'height'); if (this.set !== g) return; o.position.set(x, 0, z); o.rotation.y = turn; g.add(o) }
     // Scenery is decoration: a model that fails to load must not take the hero down with it.
-    await Promise.allSettled(L.places.map(put))
+    await Promise.allSettled((L.places ?? []).map(put))
   }
 
-  fire(g: THREE.Group, x: number, z: number) {
-    const light = new THREE.PointLight(0xff8a3c, 4, 4); light.position.set(x, 0.5, z - 0.1); g.add(light)
-    prop('Bonfire_Fire', 0.6, 'height').then(o => { o.position.set(x, 0, z); g.add(o); this.flames.push({ o, light }) }).catch(() => {})
-  }
   motes(g: THREE.Group, color: string, v = 0.12) {
     const N = 70, pos = new Float32Array(N * 3)
     for (let i = 0; i < N; i++) pos.set([(Math.random() - 0.5) * 6, Math.random() * 3.4, (Math.random() - 0.7) * 5], i * 3)
@@ -119,31 +127,11 @@ export class World {
     }
   }
   private sky: THREE.Mesh[] = []
-  peaks(g: THREE.Group) {
-    for (const [x, z, h, r] of [[-7.5, -26, 7.4, 5], [1.2, -32, 10.5, 6.2], [9, -27, 8, 5.4], [-15, -34, 9, 7]]) {
-      const rock = new THREE.Mesh(new THREE.ConeGeometry(r, h, 7), toonMat('#75839d')), snow = new THREE.Mesh(new THREE.ConeGeometry(r * 0.46, h * 0.44, 7), toonMat('#f4f7ff'))
-      rock.position.set(x, h / 2 - 0.4, z); snow.position.set(x, h * 0.79 - 0.4, z); rock.rotation.y = snow.rotation.y = x; g.add(rock, snow)
-    }
-  }
-  castle(g: THREE.Group) {
-    const stone = toonMat('#8e8798'), dark = toonMat('#6d667a'), roof = toonMat('#4b3a78')
-    const box = (w: number, h: number, d: number, x: number, y: number, z: number, m = stone) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); b.castShadow = b.receiveShadow = true; g.add(b); return b }
-    for (const s of [-1, 1]) {
-      box(4.4, 3, 0.6, s * 3.5, 1.5, -7.4); for (let i = 0; i < 6; i++) box(0.4, 0.4, 0.6, s * (1.6 + i * 0.76), 3.2, -7.4)
-      const tower = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.95, 4.6, 20), stone); tower.position.set(s * 1.75, 2.3, -7.3); g.add(tower)
-      const ring = new THREE.Mesh(new THREE.CylinderGeometry(1, 0.9, 0.35, 20), dark); ring.position.set(s * 1.75, 4.6, -7.3); g.add(ring)
-      const cone = new THREE.Mesh(new THREE.ConeGeometry(1.1, 1.7, 20), roof); cone.position.set(s * 1.75, 5.6, -7.3); g.add(cone)
-      box(0.18, 0.5, 0.1, s * 1.75, 3, -6.42, toonMat('#ffcf7a', { emissive: '#ffb347', emissiveIntensity: 0.8 }))
-    }
-    box(2, 0.7, 0.7, 0, 3.2, -7.4); box(1.9, 2.9, 0.1, 0, 1.45, -7.55, toonMat('#2a2136'))
-    for (let i = -3; i <= 3; i++) box(0.06, 2.9, 0.06, i * 0.26, 1.45, -7.42, toonMat('#5b5468'))
-    const carpet = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 11), toonMat('#7a1f35')); carpet.rotation.x = -Math.PI / 2; carpet.position.set(0, 0.012, -2); carpet.receiveShadow = true; g.add(carpet)
-  }
 
   tick(dt: number) {
     this.t += dt
     for (const m of this.sky) { m.position.x += dt * 0.05; if (m.position.x > 24) m.position.x = -24 }
-    for (const f of this.flames) { const k = Math.sin(this.t * 11) * 0.5 + Math.sin(this.t * 17.3) * 0.5; f.light.intensity = 4 + k; f.o.scale.set(1, 1 + k * 0.035, 1) }
+    for (const f of this.moves) f(this.t)
     if (this.specks) {
       const a = this.specks.p.geometry.getAttribute('position') as THREE.BufferAttribute
       for (let i = 0; i < a.count; i++) { let y = a.getY(i) + dt * this.specks.v * (0.6 + (i % 5) * 0.2); if (y > 3.4) y = 0; if (y < 0) y = 3.4; a.setY(i, y); a.setX(i, a.getX(i) + Math.sin(this.t + i) * dt * 0.05) }

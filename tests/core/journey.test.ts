@@ -36,8 +36,8 @@ describe('journey steps', () => {
     expect(stepsOf(settleDay(answerYesterday(s, 'book', 'min', D), y))).toBe(1)
   })
   it('regions and next stop', () => {
-    expect([0, 6, 7, 21, 45, 90, 200].map(n => regionOf(n).id)).toEqual(['camp', 'camp', 'village', 'forest', 'mountain', 'castle', 'castle'])
-    expect(nextStop(15)).toMatchObject({ name: 'الغابة', left: 6 })
+    expect([0, 6, 7, 14, 21, 45, 60, 75, 90, 200].map(n => regionOf(n).id)).toEqual(['buraydah', 'buraydah', 'riyadh', 'khobar', 'abha', 'jeddah', 'makkah', 'madinah', 'alula', 'alula'])
+    expect(nextStop(15)).toMatchObject({ name: 'أبها', left: 6 })
     expect(nextStop(90)).toMatchObject({ at: 120, left: 30 })
     expect(nextStop(120)).toMatchObject({ at: 150 })
   })
@@ -52,8 +52,8 @@ describe('chests and gear', () => {
     expect(openChest(s, 'village')).toBe(s)
     expect(readyChests(s)).toEqual([])
   })
-  it('supply chests keep coming after the castle', () => {
-    expect(readyChests(withDays(150)).map(c => c.id)).toEqual(['village', 'forest', 'mountain', 'castle', 'supply_120', 'supply_150'])
+  it('supply chests keep coming after the last city', () => {
+    expect(readyChests(withDays(150)).map(c => c.id)).toEqual(['village', 'khobar', 'forest', 'mountain', 'makkah', 'madinah', 'castle', 'supply_120', 'supply_150'])
   })
   it('every chest item exists and is not for sale', () => {
     for (const c of readyChests(withDays(90))) for (const id of c.items) { const g = GEAR.find(x => x.id === id); expect(g?.from).toBeTruthy(); expect(g?.price).toBeUndefined() }
@@ -74,8 +74,17 @@ describe('chests and gear', () => {
   })
   it('gear and region drive the visuals', () => {
     const s = buy({ ...withDays(21), xp: 400 }, 'sand')
-    expect(deriveVisuals(s)).toMatchObject({ outfit: 'sand', region: 'forest' })
+    expect(deriveVisuals(s)).toMatchObject({ outfit: 'sand', region: 'abha' })
     expect(deriveVisuals(equip(s, 'outfit', undefined)).outfit).toBe('hoodie')
+  })
+  it('chests opened before the cities existed stay opened', () => {
+    const s = withDays(50); s.journey.opened = ['village', 'forest', 'mountain']
+    expect(readyChests(s).map(c => c.id)).toEqual(['khobar'])
+  })
+  it('weapon and companion wait outside the two holy cities', () => {
+    const at = (n: number) => { const s = withDays(n); s.gear.equipped = { weapon: 'sword', companion: 'fox', cape: 'cape_black' }; return deriveVisuals(s) }
+    for (const n of [60, 75]) { expect(at(n).weapon).toBeUndefined(); expect(at(n).companion).toBeUndefined(); expect(at(n).cape).toBe('cape_black') }
+    expect(at(90)).toMatchObject({ weapon: 'sword', companion: 'fox' })
   })
 })
 

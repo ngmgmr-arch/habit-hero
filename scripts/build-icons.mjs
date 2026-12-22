@@ -3,7 +3,7 @@ import { createRequire } from 'node:module'
 import { readFileSync, writeFileSync } from 'node:fs'
 const { icons } = createRequire(import.meta.url)('@iconify-json/game-icons/icons.json')
 const gear = [...readFileSync('src/core/gear.ts', 'utf8').matchAll(/icon: '([\w-]+)'/g)].map(m => m[1])
-const use = ['camping-tent', 'treasure-map', 'battle-gear', 'calendar', 'cog', 'two-coins', 'shield', 'open-book', 'moon', 'book-cover', 'walk', 'headphones', 'locked-chest', 'open-treasure-chest', 'medieval-village-01', 'pine-tree', 'mountain-cave', 'castle', 'walking-boot',
+const use = ['camping-tent', 'treasure-map', 'battle-gear', 'calendar', 'cog', 'two-coins', 'shield', 'open-book', 'moon', 'book-cover', 'walk', 'headphones', 'locked-chest', 'open-treasure-chest', 'palm-tree', 'walking-boot',
   'laurels', 'candle-flame', 'compass', 'prayer-beads', 'biceps', 'bookshelf', 'world', 'bullseye', 'medal', 'sticking-plaster', 'crossed-swords', 'alarm-clock', 'robe', 'fur-shirt', 'sunrise', 'padlock', 'trophy', 'run', 'water-drop', 'quill-ink', 'meal', 'bed', 'polar-star', 'weight-lifting-up', 'person', 'upgrade', ...gear]
 const missing = use.filter(n => !icons[n]); if (missing.length) { console.error('missing:', missing.join(' ')); for (const m of missing) console.error(m, '→', Object.keys(icons).filter(k => m.split('-').some(p => p.length > 3 && k.includes(p))).slice(0, 14).join(' ')); process.exit(1) }
 const names = [...new Set(use)].sort()

@@ -50,7 +50,7 @@ export function useGame() {
     save(localStorage, next)
     const at = Date.now()
     if (st1 !== st0 && lv1 > lv0) setFx({ kind: 'evolve', text: `تطوّرت إلى مرحلة ${stageOf(lv1).name}!`, at })
-    else if (r1.id !== r0.id && stepsOf(next) > stepsOf(before)) setFx({ kind: 'region', text: `وصلت ${r1.to}!`, at })
+    else if (r1.id !== r0.id && stepsOf(next) > stepsOf(before)) setFx({ kind: 'region', text: `وصلت ${r1.name}!`, at })
     else if (newBadge) setFx({ kind: 'badge', text: `وسام جديد: ${newBadge.title}`, at })
     else if (lv1 > lv0) setFx({ kind: 'level', text: `المستوى ${lv1.toLocaleString('ar-SA')}!`, at })
     else if (opts.celebrate) setFx({ kind: 'celebrate', at })

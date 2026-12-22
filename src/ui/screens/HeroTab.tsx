@@ -2,7 +2,8 @@ import { useState } from 'preact/hooks'
 import type { GameState, GearSlot } from '../../core/types'
 import { STAT_IDS, STAT_INFO } from '../../core/defaults'
 import { levelOf, stageOf, STAGES } from '../../core/engine'
-import { tierOf } from '../../core/visuals'
+import { isHoly, tierOf } from '../../core/visuals'
+import { regionOf, stepsOf } from '../../core/journey'
 import { GEAR, SLOTS, goldOf, owns, type GearItem } from '../../core/gear'
 import { Bar, Icon, Modal, Panel, STAT_ICON, ar } from '../bits'
 import type { IconName } from '../icons'
@@ -27,6 +28,7 @@ export function HeroTab({ s, a }: { s: GameState; a: A }) {
               <small>{on ? 'ملبوس' : mine ? 'البسه' : g.price ? <><Icon n="two-coins" /> {ar(g.price)}</> : `صندوق ${g.from}`}</small></button>
           })}
         </div>
+        {(slot.id === 'weapon' || slot.id === 'companion') && isHoly(regionOf(stepsOf(s)).id) && <p class="muted">في مكة والمدينة ما يظهر السلاح ولا الرفيق احتراماً للمكان. يرجعون لك أول ما تكمل الطريق.</p>}
         <p class="muted">الذهب يجي من عاداتك فقط، والقطع النادرة من صناديق الرحلة.</p>
       </> : <Power s={s} />}
       {ask && <Modal onClose={() => setAsk(null)} label={ask.name}><div class="loot"><Icon n={ask.icon as IconName} class="huge" /><h2>{ask.name}</h2>

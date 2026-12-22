@@ -10,6 +10,7 @@ import { HeroTab } from './screens/HeroTab'
 import { Report } from './screens/Report'
 import { More } from './screens/More'
 import { Emergency, Slip, Yesterday, Welcome, InstallHelp, Onboarding, Reminders } from './dialogs/Dialogs'
+import { regionOf, stepsOf } from '../core/journey'
 import { yesterdayQuestions } from '../core/rollover'
 
 type Tab = 'today' | 'journey' | 'hero' | 'report' | 'more'
@@ -31,6 +32,7 @@ export function App() {
       <div class="stage-wrap" style={{ display: tab === 'today' || tab === 'hero' ? undefined : 'none' }}>
         <HeroView s={s} fx={fx} view={tab === 'hero' ? 'gear' : 'today'} />
         <Hud s={s} onGold={() => go('hero')} />
+        <span class="city">{regionOf(stepsOf(s)).name}</span>
         {tab === 'today' && <button class="fab" onClick={() => setDlg('emergency')} aria-label="لحظة ثبات"><Icon n="shield" /></button>}
       </div>
       <main>
