@@ -4,11 +4,11 @@ import { dayKey, addDays } from './dates'
 export const STAT_IDS: StatId[] = ['faith', 'fitness', 'knowledge', 'language', 'focus']
 
 export const STAT_INFO: Record<StatId, { name: string; icon: string; color: string }> = {
-  faith: { name: 'الإيمان', icon: '🕌', color: '#f5c451' },
-  fitness: { name: 'اللياقة', icon: '💪', color: '#ff6b5a' },
-  knowledge: { name: 'المعرفة', icon: '📚', color: '#5ab0ff' },
-  language: { name: 'اللغة', icon: '🌍', color: '#4fd1a5' },
-  focus: { name: 'التركيز', icon: '🎯', color: '#b18cff' },
+  faith: { name: 'الإيمان', icon: '🕌', color: '#e0b356' },
+  fitness: { name: 'اللياقة', icon: '💪', color: '#d9694f' },
+  knowledge: { name: 'المعرفة', icon: '📚', color: '#6fa6d6' },
+  language: { name: 'اللغة', icon: '🌍', color: '#86b574' },
+  focus: { name: 'التركيز', icon: '🎯', color: '#a68cdb' },
 }
 
 export const NUM = {
@@ -85,6 +85,7 @@ export function defaultState(now: Date): GameState {
     challenges: STAT_IDS.map(id => makeChallenge(id, 0, day)),
     badges: [], scars: [], wins: [], slips: [],
     lastSeenDay: day, lastDecayDay: day,
+    journey: { days: [], opened: [] }, gear: { owned: [], equipped: {}, spent: 0, bonus: 0 },
     settings: {
       dayStartHour: 0, lastChanceTime: '22:00', reason: '', notifications: false,
       triggers: ['الجوال في الغرفة بالليل', 'السهر', 'الملل', 'الوحدة', 'التعب'],

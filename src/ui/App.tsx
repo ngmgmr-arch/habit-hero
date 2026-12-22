@@ -1,39 +1,51 @@
 import { useEffect, useState } from 'preact/hooks'
 import { useGame } from './store'
 import { HeroView } from './HeroView'
+import { Hud } from './Hud'
+import { Icon } from './bits'
+import type { IconName } from './icons'
 import { Today } from './screens/Today'
-import { HeroScreen } from './screens/HeroScreen'
-import { Habits } from './screens/Habits'
-import { Settings } from './screens/Settings'
-import { Emergency, Slip, Yesterday, Welcome, InstallHelp, Onboarding } from './dialogs/Dialogs'
+import { Journey } from './screens/Journey'
+import { HeroTab } from './screens/HeroTab'
+import { Report } from './screens/Report'
+import { More } from './screens/More'
+import { Emergency, Slip, Yesterday, Welcome, InstallHelp, Onboarding, Reminders } from './dialogs/Dialogs'
 import { yesterdayQuestions } from '../core/rollover'
 
-type Tab = 'today' | 'hero' | 'habits' | 'settings'
-const TABS: Array<[Tab, string, string]> = [['today', '✅', 'اليوم'], ['hero', '🧍', 'الشخصية'], ['habits', '📋', 'العادات'], ['settings', '⚙️', 'الإعدادات']]
+type Tab = 'today' | 'journey' | 'hero' | 'report' | 'more'
+const TABS: Array<[Tab, IconName, string]> = [['today', 'camping-tent', 'اليوم'], ['journey', 'treasure-map', 'الرحلة'], ['hero', 'battle-gear', 'البطل'], ['report', 'calendar', 'التقرير'], ['more', 'cog', 'المزيد']]
 
 export function App() {
   const { s, today, actions: a, fx, clearFx } = useGame()
   const [tab, setTab] = useState<Tab>('today')
-  const [dlg, setDlg] = useState<null | 'emergency' | 'slip' | 'install'>(null)
+  const [dlg, setDlg] = useState<null | 'emergency' | 'slip' | 'install' | 'reminders'>(null)
   const [ySkip, setYSkip] = useState(() => sessionStorage.getItem('y-skip') === today)
   const yq = s.settings.onboarded && !s.welcomePending && !ySkip ? yesterdayQuestions(s, today) : []
+  const go = (t: Tab) => { setTab(t); scrollTo(0, 0) }
+  const big = fx && (fx.kind === 'evolve' || fx.kind === 'region')
 
-  useEffect(() => { if (fx && fx.kind !== 'celebrate') { const t = setTimeout(clearFx, 3200); return () => clearTimeout(t) } }, [fx?.at])
+  useEffect(() => { if (fx && fx.kind !== 'celebrate') { const t = setTimeout(clearFx, big ? 4200 : 3200); return () => clearTimeout(t) } }, [fx?.at])
 
   return (
-    <div class="app">
-      {<div class="hero-wrap" style={{ display: tab === 'today' || tab === 'hero' ? 'block' : 'none' }}>
-        <HeroView s={s} fx={fx} compact={tab === 'today'} />
-        <button class="fab" onClick={() => setDlg('emergency')} aria-label="لحظة ثبات">🛡️</button>
-      </div>}
-      {fx && fx.text && <div class={`toast ${fx.kind}`}>{fx.kind === 'evolve' ? '✨ ' : fx.kind === 'badge' ? '🏅 ' : '⬆️ '}{fx.text}</div>}
+    <div class={`app on-${tab}`}>
+      <div class="stage-wrap" style={{ display: tab === 'today' || tab === 'hero' ? undefined : 'none' }}>
+        <HeroView s={s} fx={fx} view={tab === 'hero' ? 'gear' : 'today'} />
+        <Hud s={s} onGold={() => go('hero')} />
+        {tab === 'today' && <button class="fab" onClick={() => setDlg('emergency')} aria-label="لحظة ثبات"><Icon n="shield" /></button>}
+      </div>
       <main>
-        {tab === 'today' && <Today s={s} today={today} a={{ log: a.log, openSlip: () => setDlg('slip'), openEmergency: () => setDlg('emergency') }} />}
-        {tab === 'hero' && <HeroScreen s={s} today={today} />}
-        {tab === 'habits' && <Habits s={s} save={a.saveHabit} archive={a.archive} />}
-        {tab === 'settings' && <Settings s={s} a={{ settings: a.settings, importText: a.importText, openInstall: () => setDlg('install') }} />}
+        {tab === 'today' && <Today s={s} today={today} a={{ log: a.log, openSlip: () => setDlg('slip'), openEmergency: () => setDlg('emergency'), goJourney: () => go('journey') }} />}
+        {tab === 'journey' && <Journey s={s} openChest={a.openChest} />}
+        {tab === 'hero' && <HeroTab s={s} a={{ buy: a.buy, equip: a.equip }} />}
+        {tab === 'report' && <Report s={s} today={today} openReminders={() => setDlg('reminders')} />}
+        {tab === 'more' && <More s={s} a={{ settings: a.settings, importText: a.importText, openInstall: () => setDlg('install'), openReminders: () => setDlg('reminders'), saveHabit: a.saveHabit, archive: a.archive }} />}
       </main>
-      <nav class="tabs">{TABS.map(([id, ico, name]) => <button class={tab === id ? 'on' : ''} onClick={() => { setTab(id); scrollTo(0, 0) }}><span>{ico}</span>{name}</button>)}</nav>
+      <nav class="nav">{TABS.map(([id, ico, name]) => <button class={tab === id ? 'on' : ''} aria-current={tab === id ? 'page' : undefined} onClick={() => go(id)}><Icon n={ico} />{name}</button>)}</nav>
+
+      <div aria-live="polite">
+        {fx?.text && (big ? <button class={`moment ${fx.kind}`} onClick={clearFx}><Icon n={fx.kind === 'evolve' ? 'upgrade' : 'treasure-map'} /><strong>{fx.text}</strong><small>{fx.kind === 'evolve' ? s.gear.equipped.outfit ? 'زي المرحلة الجديدة صار متاح لك' : 'زيّك الجديد عليك الحين' : 'صندوقك ينتظرك في صفحة الرحلة'}</small></button>
+          : <div class="toast"><Icon n={fx.kind === 'badge' ? 'medal' : 'upgrade'} /> {fx.text}</div>)}
+      </div>
 
       {!s.settings.onboarded && <Onboarding s={s} onDone={p => a.settings(p)} />}
       {s.settings.onboarded && s.welcomePending && <Welcome onChoose={a.resume} />}
@@ -41,6 +53,7 @@ export function App() {
       {dlg === 'emergency' && <Emergency s={s} onWin={a.win} onClose={() => setDlg(null)} />}
       {dlg === 'slip' && <Slip s={s} onSave={a.slip} onClose={() => setDlg(null)} />}
       {dlg === 'install' && <InstallHelp onClose={() => setDlg(null)} />}
+      {dlg === 'reminders' && <Reminders s={s} today={today} onClose={() => setDlg(null)} />}
     </div>
   )
 }

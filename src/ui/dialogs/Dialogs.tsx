@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'preact/hooks'
 import type { GameState, LogValue } from '../../core/types'
-import { Modal } from '../bits'
-import { SKINS } from '../screens/Settings'
+import { HabitIcon, Modal, ar, arTime } from '../bits'
+import { SKINS } from '../screens/More'
+import { calendarReminders } from '../../core/calendar'
+import { saveCalendar } from '../calendar-file'
 
 export function Emergency({ s, onWin, onClose }: { s: GameState; onWin(): void; onClose(): void }) {
   const [left, setLeft] = useState(600)
@@ -11,13 +13,13 @@ export function Emergency({ s, onWin, onClose }: { s: GameState; onWin(): void; 
   return (
     <Modal>
       <div class="emergency">
-        <h2>لحظة ثبات 🛡️</h2>
+        <h2>لحظة ثبات</h2>
         <p class="muted">الرغبة موجة. تعلو ثم تنزل. اصمد معها هالدقائق.</p>
         <div class="timer" style={{ '--p': `${(1 - left / 600) * 100}%` } as Record<string, string>}><span>{mm}:{ss}</span></div>
         {s.settings.reason && <blockquote>«{s.settings.reason}»</blockquote>}
         <b>سوّ واحد الحين:</b>
         <ul class="actions">{s.settings.emergencyActions.map(x => <li>{x}</li>)}</ul>
-        <button class="big" disabled={left > 0} onClick={() => { onWin(); onClose() }}>{left > 0 ? 'اصمد حتى ينتهي المؤقت…' : 'صمدت ✓ (+٥ ⚡ +٢ 🎯)'}</button>
+        <button class="big" disabled={left > 0} onClick={() => { onWin(); onClose() }}>{left > 0 ? 'اصمد حتى ينتهي المؤقت…' : 'صمدت (+٥ ذهب، +٢ تركيز)'}</button>
         <button class="link" onClick={onClose}>إغلاق</button>
       </div>
     </Modal>
@@ -30,7 +32,7 @@ export function Slip({ s, onSave, onClose }: { s: GameState; onSave(i: { trigger
   const [step, setStep] = useState('')
   return (
     <Modal onClose={onClose}>
-      <h3>صار وصار. المهم الخطوة الجاية 🤝</h3>
+      <h3>صار وصار. المهم الخطوة الجاية</h3>
       <p class="muted small">مستواك وأوسمتك وأطول سلسلة لك باقية كما هي. يبدأ عدّاد الحصن من جديد، وتنفتح لك عقبة رجوع سهلة (٣ أيام).</p>
       <b>وش اللي صار قبلها؟</b>
       <div class="chips">{s.settings.triggers.map(t => <button class={`chip ${trigger === t ? 'on' : ''}`} onClick={() => setTrigger(t)}>{t}</button>)}</div>
@@ -46,11 +48,11 @@ export function Yesterday({ s, ids, onAnswer, onClose }: { s: GameState; ids: st
   const habits = ids.map(id => s.habits.find(h => h.id === id)!).filter(Boolean)
   return (
     <Modal onClose={onClose}>
-      <h3>أمس 🌙</h3>
-      <p class="muted small">ما سجّلت هذي أمس. وش صار؟</p>
+      <h3>وش صار أمس؟</h3>
+      <p class="muted small">هذي ما سجّلتها أمس. سجّل اللي سويته.</p>
       {habits.map(h => (
         <div class="y-row">
-          <b>{h.icon} {h.name}</b>
+          <b><HabitIcon e={h.icon} /> {h.name}</b>
           <div class="row gap">
             {h.kind === 'quit' ? <>
               <button class="chip" onClick={() => onAnswer(h.id, 'held')}>صمدت</button>
@@ -71,7 +73,7 @@ export function Yesterday({ s, ids, onAnswer, onClose }: { s: GameState; ids: st
 export function Welcome({ onChoose }: { onChoose(c: 'resume' | 'return'): void }) {
   return (
     <Modal>
-      <h2>أهلاً بعودتك! 🌅</h2>
+      <h2>أهلاً بعودتك</h2>
       <p>غيابك ما مسح شيء: مستواك وأوسمتك باقية، والعقبات تجمّدت تنتظرك. هذي بداية جديدة.</p>
       <button class="big" onClick={() => onChoose('return')}>ابدأ بعقبات أسهل (أنصح فيها)</button>
       <button class="ghost" onClick={() => onChoose('resume')}>أكمل عقباتي من حيث وقفت</button>
@@ -82,12 +84,12 @@ export function Welcome({ onChoose }: { onChoose(c: 'resume' | 'return'): void }
 export function InstallHelp({ onClose }: { onClose(): void }) {
   return (
     <Modal onClose={onClose}>
-      <h3>أضف الموقع للشاشة الرئيسية 📲</h3>
+      <h3>أضف الموقع للشاشة الرئيسية</h3>
       <ol>
         <li>افتح الموقع في <b>Safari</b>.</li>
-        <li>اضغط زر المشاركة <b>⬆️</b> تحت.</li>
+        <li>اضغط زر المشاركة (مربع يطلع منه سهم).</li>
         <li>اختر <b>"إضافة إلى الشاشة الرئيسية"</b>.</li>
-        <li>افتح التطبيق من أيقونته، وفعّل التذكيرات من الإعدادات.</li>
+        <li>افتح التطبيق من أيقونته، وأضف التذكيرات من صفحة التقرير.</li>
       </ol>
       <button class="big" onClick={onClose}>تمام</button>
     </Modal>
@@ -101,9 +103,9 @@ export function Onboarding({ s, onDone }: { s: GameState; onDone(p: Partial<Game
   return (
     <Modal>
       {step === 0 && <>
-        <h2>أهلاً يا بطل ⚔️</h2>
-        <p>هذي شخصيتك. كل عادة تسويها تقوّي صفة فيها، وتشوف التغيير بعينك: العضلات، والنور، والكتب حولك.</p>
-        <p class="muted small">ثلاث قواعد: سجّل بضغطة · الحد الأدنى يحمي السلسلة · الزلة ما تمسح شيء.</p>
+        <h2>أهلاً يا بطل</h2>
+        <p>هذي شخصيتك. كل عادة تسويها تقوّي صفة فيها، وتشوف التغيير بعينك: عضلاته، ونوره، والكتب حوله. وكل يوم تلتزم فيه تتقدم خطوة من المخيم إلى القلعة.</p>
+        <p class="muted small">سجّل بضغطة. الحد الأدنى يحمي سلسلتك في أيام التعب. والزلة ما تمسح شي من تقدمك.</p>
         <button class="big" onClick={() => setStep(1)}>يلا نبدأ</button>
       </>}
       {step === 1 && <>
@@ -117,6 +119,24 @@ export function Onboarding({ s, onDone }: { s: GameState; onDone(p: Partial<Game
         <textarea rows={3} value={reason} onInput={e => setReason(e.currentTarget.value)} placeholder="أبي أكون أقرب لله، وأقوى، وأركز في حياتي..." />
         <button class="big" onClick={() => onDone({ reason, appearance: { ...s.settings.appearance, skin }, onboarded: true })}>ابدأ الرحلة</button>
       </>}
+    </Modal>
+  )
+}
+
+/** Pick which habits go into the phone's calendar, then hand the file over. */
+export function Reminders({ s, today, onClose }: { s: GameState; today: string; onClose(): void }) {
+  const all = calendarReminders(s)
+  const [off, setOff] = useState<string[]>([]), [msg, setMsg] = useState('')
+  const on = all.filter(r => !off.includes(r.id))
+  return (
+    <Modal onClose={onClose} label="تذكيرات الجوال">
+      <h2>تذكيرات الجوال</h2>
+      <p class="muted">اختر اللي تبي ينبهك كل يوم. ثلاثة أو أربعة تكفي، عشان ما تتعود تتجاهلها.</p>
+      {all.map(r => <label class="tick-row"><input type="checkbox" checked={!off.includes(r.id)} onChange={() => setOff(off.includes(r.id) ? off.filter(x => x !== r.id) : [...off, r.id])} /><span>{r.title}</span><b dir="ltr">{arTime(r.time)}</b></label>)}
+      <button class="big" disabled={!on.length} onClick={async () => setMsg(await saveCalendar(on, today))}>أضف {ar(on.length)} للتقويم</button>
+      {msg && <p class="note" role="status">{msg}</p>}
+      <p class="muted small">الأوقات تعدّلها من صفحة المزيد. إذا أضفتها مرة ثانية، احذف القديمة من التقويم أول عشان ما تتكرر.</p>
+      <button class="link" onClick={onClose}>إغلاق</button>
     </Modal>
   )
 }

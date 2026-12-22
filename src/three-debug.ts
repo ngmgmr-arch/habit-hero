@@ -1,14 +1,10 @@
-// Debug entry: /debug.html?tier=0..4&stage=novice|warrior|knight|leader|legend&scars=n&badges=n
+// Dev viewer: /debug.html?tier=0..4&stage=novice..legend&region=camp..castle&outfit=&weapon=&head=&cape=&companion=&scars=&badges=&view=gear&turn=
 import { createScene } from './three/scene'
-import { setArmAxis, setArmDown } from './three/character'
-import type { Visuals, ModelName, Tier } from './core/visuals'
-const q = new URLSearchParams(location.search)
-const tier = Number(q.get('tier') ?? 2) as Tier
-const stage = (q.get('stage') ?? 'novice') as Visuals['stage']
-const models: Record<string, ModelName> = { novice: 'Casual', warrior: 'Adventurer', knight: 'Adventurer', leader: 'King', legend: 'King' }
-const v: Visuals = { stage, model: models[stage], tiers: { faith: tier, fitness: tier, knowledge: tier, language: tier, focus: tier },
-  muscle: 1 + tier * 0.0875, aura: tier / 4, badges: Number(q.get('badges') ?? 0), scars: Number(q.get('scars') ?? 0), skin: q.get('skin') ?? '#c68c5a', legend: stage === 'legend' }
-if (q.get('axis')) setArmAxis(q.get('axis') as 'x'); if (q.get('down')) setArmDown(Number(q.get('down')))
+import { STAGE_OUTFIT, type OutfitId, type Tier, type Visuals } from './core/visuals'
+const q = new URLSearchParams(location.search), g = (k: string) => q.get(k) || undefined
+const tier = Number(q.get('tier') ?? 0) as Tier, stage = (q.get('stage') ?? 'novice') as Visuals['stage']
+const v: Visuals = { stage, outfit: (g('outfit') as OutfitId) ?? STAGE_OUTFIT[stage], weapon: g('weapon'), head: g('head'), cape: g('cape'), companion: g('companion'), region: (g('region') as Visuals['region']) ?? 'camp',
+  tiers: { faith: tier, fitness: tier, knowledge: tier, language: tier, focus: tier }, muscle: 1 + tier * 0.0875, aura: tier / 4, badges: Number(q.get('badges') ?? 0), scars: Number(q.get('scars') ?? 0), skin: q.get('skin') ?? '#d9a77c', legend: stage === 'legend' }
 const s = createScene(document.getElementById('hero')!)
-s.update(v).then(() => setTimeout(() => (document.body.dataset.ready = '1'), 800))
-;(window as unknown as { celebrate: () => void }).celebrate = () => s.celebrate()
+s.view((g('view') as 'gear') ?? 'today')
+s.update(v).then(() => setTimeout(() => (document.title = 'ready'), 1500), e => console.log('ERR', e))

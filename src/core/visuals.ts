@@ -1,21 +1,23 @@
 import type { GameState, StatId } from './types'
 import { STAT_IDS } from './defaults'
 import { levelOf, stageOf, type StageId } from './engine'
+import { regionOf, stepsOf, type RegionId } from './journey'
 
-export type ModelName = 'Casual' | 'Adventurer' | 'King'
+export type OutfitId = 'hoodie' | 'hunter' | 'shadow' | 'captain' | 'monarch' | 'sand' | 'crimson' | 'royal'
 export type Tier = 0 | 1 | 2 | 3 | 4
 export interface Visuals {
-  stage: StageId; model: ModelName; tiers: Record<StatId, Tier>
+  stage: StageId; outfit: OutfitId; weapon?: string; head?: string; cape?: string; companion?: string; region: RegionId; tiers: Record<StatId, Tier>
   muscle: number; aura: number; badges: number; scars: number; skin: string; legend: boolean
 }
-const MODEL: Record<StageId, ModelName> = { novice: 'Casual', warrior: 'Adventurer', knight: 'Adventurer', leader: 'King', legend: 'King' }
+export const STAGE_OUTFIT: Record<StageId, OutfitId> = { novice: 'hoodie', warrior: 'hunter', knight: 'shadow', leader: 'captain', legend: 'monarch' }
 
 export const tierOf = (v: number): Tier => (v >= 100 ? 4 : v >= 50 ? 3 : v >= 25 ? 2 : v >= 10 ? 1 : 0)
 
 export function deriveVisuals(s: GameState): Visuals {
-  const stage = stageOf(levelOf(s.xp)).id
+  const stage = stageOf(levelOf(s.xp)).id, on = s.gear.equipped
   return {
-    stage, model: MODEL[stage],
+    stage, outfit: (on.outfit as OutfitId | undefined) ?? STAGE_OUTFIT[stage], weapon: on.weapon, head: on.head, cape: on.cape, companion: on.companion,
+    region: regionOf(stepsOf(s)).id,
     tiers: Object.fromEntries(STAT_IDS.map(id => [id, tierOf(s.stats[id].value)])) as Record<StatId, Tier>,
     muscle: 1 + (Math.min(s.stats.fitness.value, 150) / 150) * 0.35,
     aura: Math.min(1, s.stats.faith.value / 100),

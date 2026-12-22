@@ -1,79 +1,78 @@
-import type { GameState } from '../../core/types'
-import { activeHabits, levelProgress, stageOf, streakOf, weekProgress, missState, isDone } from '../../core/engine'
+import { useState } from 'preact/hooks'
+import type { GameState, Habit } from '../../core/types'
+import { activeHabits, streakOf, weekProgress, missState, isDone } from '../../core/engine'
 import { liveChallenges } from '../../core/challenges'
 import { coachMessage } from '../../core/coach'
+import { dayCounts, readyChests } from '../../core/journey'
 import { STAT_INFO } from '../../core/defaults'
-import { Bar, Card, ar } from '../bits'
+import { Bar, HabitIcon, Icon, Panel, STAT_ICON, Tick, ar } from '../bits'
 
-type A = { log(id: string, v: 'full' | 'min' | 'held'): void; openSlip(): void; openEmergency(): void }
+type A = { log(id: string, v: 'full' | 'min' | 'held'): void; openSlip(): void; openEmergency(): void; goJourney(): void }
+
+export const weeks = (n: number) => n === 1 ? 'أسبوع' : n === 2 ? 'أسبوعين' : n <= 10 ? `${ar(n)} أسابيع` : `${ar(n)} أسبوع`
+export const daysWord = (n: number) => n === 1 ? 'يوم واحد' : n === 2 ? 'يومين' : n >= 3 && n <= 10 ? `${ar(n)} أيام` : `${ar(n)} يوم`
 
 export function Today({ s, today, a }: { s: GameState; today: string; a: A }) {
-  const lp = levelProgress(s.xp)
-  const stage = stageOf(lp.level)
-  const coach = coachMessage(s, today)
-  const logs = s.logs[today] || {}
-  const habits = activeHabits(s)
-  const doneCount = habits.filter(h => isDone(logs[h.id])).length
+  const [open, setOpen] = useState<string | null>(null)
+  const logs = s.logs[today] || {}, habits = activeHabits(s)
+  const done = habits.filter(h => isDone(logs[h.id])).length, need = Math.ceil(habits.length / 2)
+  const coach = coachMessage(s, today), chest = readyChests(s)[0]
+
   return (
-    <div class="screen">
-      <Card class="level">
-        <div class="row between"><b>المستوى {ar(lp.level)} · {stage.name}</b><span class="muted">⚡ {ar(s.xp)}</span></div>
-        <Bar value={lp.into} max={lp.need} color="linear-gradient(90deg,#8a6cff,#f5c451)" />
-        <div class="muted small">{ar(lp.need - lp.into)} نقطة للمستوى التالي · اليوم {ar(doneCount)}/{ar(habits.length)}</div>
-      </Card>
+    <div class="screen today">
+      <div class="head"><h2>مهام اليوم</h2><span>أنجزت {ar(done)} من {ar(habits.length)}</span></div>
+      {chest && <button class="chest-call" onClick={a.goJourney}><Icon n="locked-chest" /> {chest.name} ينتظرك. افتحه</button>}
+      <Panel class="quests">
+        {habits.map(h => <Quest key={h.id} h={h} s={s} today={today} a={a} open={open === h.id} toggle={() => setOpen(open === h.id ? null : h.id)} />)}
+      </Panel>
+      <p class="step-note">{dayCounts(s, today) ? 'تقدمت خطوة في الرحلة اليوم.' : `أنجز ${need - done === 1 ? 'مهمة واحدة' : need - done === 2 ? 'مهمتين' : `${ar(need - done)} مهام`} وتتقدم خطوة في الرحلة. الحد الأدنى يُحسب.`}</p>
+      <Panel class={`coach ${coach.kind}`}><Icon n="compass" /><p>{coach.text}</p></Panel>
 
-      <Card class={`coach ${coach.kind}`}><span class="coach-ico">🧭</span><p>{coach.text}</p></Card>
-
-      <div class="habits">
-        {habits.map(h => {
-          const v = logs[h.id]
-          if (h.kind === 'quit') {
-            const st = streakOf(s, h.id, today)
-            return (
-              <Card class={`habit fortress ${v === 'held' ? 'done' : ''}`} key={h.id}>
-                <div class="row between">
-                  <div class="h-title"><span class="ico">{h.icon}</span><b>{h.name}</b></div>
-                  <div class="streak">🔥 {ar(st.current)} <span class="muted small">· الأطول {ar(st.best)}</span></div>
-                </div>
-                <button class={`big ${v === 'held' ? 'on' : ''}`} disabled={v === 'slip'} onClick={() => a.log(h.id, 'held')}>
-                  {v === 'held' ? '✓ صمدت اليوم' : 'صمدت اليوم 🛡️'}
-                </button>
-                <button class="ghost wide" onClick={a.openEmergency}>⚔️ جاتني رغبة الحين</button>
-                {v === 'slip' ? <p class="muted small center">سُجّلت زلة اليوم. بكرة يوم جديد 💪</p> : <button class="link" onClick={a.openSlip}>زلّيت؟</button>}
-              </Card>
-            )
-          }
-          const wp = weekProgress(s, h.id, today)
-          const ms = missState(s, h.id, today)
-          const st = streakOf(s, h.id, today)
-          return (
-            <Card class={`habit ${isDone(v) ? 'done' : ''} ${ms !== 'ok' ? 'warn' : ''}`} key={h.id}>
-              <div class="row between">
-                <div class="h-title"><span class="ico">{h.icon}</span><div><b>{h.name}</b>
-                  <div class="muted small">{STAT_INFO[h.stat].icon} {STAT_INFO[h.stat].name} · الأسبوع {ar(wp.done)}/{ar(wp.target)} · 🔥 {ar(st.current)} أسبوع</div></div></div>
-                <button class={`check ${v === 'full' ? 'on' : ''}`} aria-label="سجّل" onClick={() => a.log(h.id, 'full')}>{v === 'full' ? '✓' : ''}</button>
-              </div>
-              <div class="dots">{Array.from({ length: wp.target }, (_, i) => <i class={i < wp.done ? 'on' : ''} />)}</div>
-              {h.minimumLabel && <button class={`chip ${v === 'min' ? 'on' : ''}`} onClick={() => a.log(h.id, 'min')}>
-                {v === 'min' ? '✓ ' : ''}حد أدنى: {h.minimumLabel}</button>}
-              {ms === 'missed-twice' && <div class="warn-note">⚡ لا تفوّتها مرتين</div>}
-            </Card>
-          )
-        })}
-      </div>
-
-      <h3 class="sec">⚔️ العقبات الحالية</h3>
-      <div class="challenges">
+      <h2 class="sec">العقبات الحالية</h2>
+      <Panel class="challenges">
         {liveChallenges(s).map(c => (
-          <Card class={`challenge ${c.status}`} key={c.id}>
-            <div class="row between"><b>{STAT_INFO[c.stat].icon} {c.title}</b>
-              <span class="muted small">{c.status === 'frozen' ? '❄️ مجمّدة' : c.kind === 'return' ? 'بلا وقت' : `حتى ${c.deadlineDay.slice(5).replace('-', '/')}`}</span></div>
-            <Bar value={c.progress} max={c.target} color={STAT_INFO[c.stat].color} />
-            <div class="muted small">{ar(c.progress)} / {ar(c.target)}</div>
-          </Card>
+          <div class={`challenge ${c.status}`} key={c.id}>
+            <Icon n={STAT_ICON[c.stat]} />
+            <div>
+              <div class="row between"><b>{c.title}</b><small>{c.status === 'frozen' ? 'مجمّدة' : `${ar(Math.min(c.progress, c.target))} من ${ar(c.target)}`}</small></div>
+              <Bar value={c.progress} max={c.target} color={STAT_INFO[c.stat].color} />
+            </div>
+          </div>
         ))}
-      </div>
+      </Panel>
+    </div>
+  )
+}
 
+function Quest({ h, s, today, a, open, toggle }: { h: Habit; s: GameState; today: string; a: A; open: boolean; toggle(): void }) {
+  const v = s.logs[today]?.[h.id], st = streakOf(s, h.id, today), quit = h.kind === 'quit'
+  const wp = weekProgress(s, h.id, today), late = missState(s, h.id, today) === 'missed-twice'
+  const slip = v === 'slip', done = isDone(v)
+  const sub = quit
+    ? slip ? 'سُجّلت زلة اليوم. بكرة يوم جديد' : st.current ? `${daysWord(st.current)} من الثبات` : 'ابدأ أول يوم ثبات'
+    : v === 'min' ? 'سجّلت الحد الأدنى' : late ? `فاتتك أمس. ${h.minimumLabel ? `${h.minimumLabel} تكفي اليوم` : 'لا تفوّتها اليوم'}`
+      : `${ar(wp.done)} من ${ar(wp.target)} هذا الأسبوع${st.current > 1 ? `، ثابت ${weeks(st.current)}` : ''}`
+  return (
+    <div class={`quest ${done ? 'done' : ''} ${late ? 'late' : ''} ${open ? 'open' : ''}`}>
+      <div class="q-row">
+        <button class="q-main" aria-expanded={open} onClick={toggle}>
+          <span class="q-ico"><HabitIcon e={h.icon} /></span>
+          <span class="q-text"><b>{h.name}</b><small>{sub}</small></span>
+        </button>
+        <button class={`check ${done ? 'on' : ''}`} disabled={slip} aria-pressed={done} aria-label={quit ? 'صمدت اليوم' : `سجّل ${h.name}`}
+          onClick={() => a.log(h.id, v === 'min' ? 'min' : quit ? 'held' : 'full')}><span>{done && <Tick />}</span></button>
+      </div>
+      {open && <div class="q-more">
+        {quit ? <>
+          <button class="ghost" onClick={a.openEmergency}>جاتني رغبة الحين</button>
+          {!slip && <button class="link" onClick={a.openSlip}>زلّيت؟</button>}
+          <small>أطول ثبات لك: {st.best ? daysWord(st.best) : 'ما بدأ بعد'}</small>
+        </> : <>
+          {v === 'min' && <button class="ghost" onClick={() => a.log(h.id, 'full')}>كمّلتها كاملة</button>}
+          {h.minimumLabel && v !== 'full' && <button class={`ghost ${v === 'min' ? 'on' : ''}`} onClick={() => a.log(h.id, 'min')}>{v === 'min' ? 'إلغاء الحد الأدنى' : `سويت الحد الأدنى: ${h.minimumLabel}`}</button>}
+          <small>تقوّي {STAT_INFO[h.stat].name}. الأطول: {st.best ? weeks(st.best) : 'ما بدأ بعد'}</small>
+        </>}
+      </div>}
     </div>
   )
 }

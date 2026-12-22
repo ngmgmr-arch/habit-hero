@@ -1,13 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
-import type { GameState, Habit, LogValue } from '../core/types'
+import type { GameState, GearSlot, Habit, LogValue } from '../core/types'
 import { loadAndRoll, save, importJson, exportJson } from '../core/storage'
 import { addDays, dayKey } from '../core/dates'
 import { logHabit, upsertHabit, archiveHabit, levelOf, stageOf } from '../core/engine'
 import { refreshChallenges, resumeFrozen } from '../core/challenges'
 import { rollover, answerYesterday, logSlip, logEmergencyWin } from '../core/rollover'
+import { settleDay, openChest, regionOf, stepsOf } from '../core/journey'
+import { buy, equip } from '../core/gear'
 import { syncDone } from '../push/client'
 
-export type Fx = { kind: 'celebrate' | 'evolve' | 'level' | 'badge'; text?: string; at: number }
+export type Fx = { kind: 'celebrate' | 'evolve' | 'level' | 'badge' | 'region'; text?: string; at: number }
 
 export function useGame() {
   const [s, setS] = useState<GameState>(() => loadAndRoll(localStorage, new Date()))
@@ -42,13 +44,15 @@ export function useGame() {
     const before = s
     const lv0 = levelOf(before.xp), lv1 = levelOf(next.xp)
     const st0 = stageOf(lv0).id, st1 = stageOf(lv1).id
+    const r0 = regionOf(stepsOf(before)), r1 = regionOf(stepsOf(next))
     const newBadge = next.badges.length > before.badges.length ? next.badges[next.badges.length - 1] : null
     setS(next)
     save(localStorage, next)
     const at = Date.now()
     if (st1 !== st0 && lv1 > lv0) setFx({ kind: 'evolve', text: `تطوّرت إلى مرحلة ${stageOf(lv1).name}!`, at })
+    else if (r1.id !== r0.id && stepsOf(next) > stepsOf(before)) setFx({ kind: 'region', text: `وصلت ${r1.to}!`, at })
     else if (newBadge) setFx({ kind: 'badge', text: `وسام جديد: ${newBadge.title}`, at })
-    else if (lv1 > lv0) setFx({ kind: 'level', text: `المستوى ${lv1}!`, at })
+    else if (lv1 > lv0) setFx({ kind: 'level', text: `المستوى ${lv1.toLocaleString('ar-SA')}!`, at })
     else if (opts.celebrate) setFx({ kind: 'celebrate', at })
     syncDone(next, now())
   }
@@ -57,15 +61,18 @@ export function useGame() {
     log(habitId: string, value: 'full' | 'min' | 'held') {
       const d = now(), cur = fresh()
       const was = cur.logs[d]?.[habitId]
-      commit(refreshChallenges(logHabit(cur, habitId, value, d), d), { celebrate: was !== value && was !== 'slip' })
+      commit(settleDay(refreshChallenges(logHabit(cur, habitId, value, d), d), d, was === value), { celebrate: was !== value && was !== 'slip' })
     },
-    slip(info: { trigger?: string; nextStep?: string }) { const d = now(); commit(refreshChallenges(logSlip(fresh(), d, info), d)) },
+    slip(info: { trigger?: string; nextStep?: string }) { const d = now(); commit(settleDay(refreshChallenges(logSlip(fresh(), d, info), d), d)) },
     answerYesterday(habitId: string, v: LogValue) {
-      const d = now(); const next = answerYesterday(fresh(), habitId, v, d)
+      const d = now(); const next = settleDay(answerYesterday(fresh(), habitId, v, d), addDays(d, -1))
       commit(next); syncDone(next, addDays(d, -1))
     },
     win() { commit(logEmergencyWin(fresh(), now()), { celebrate: true }) },
     resume(choice: 'resume' | 'return') { commit(resumeFrozen(fresh(), choice, now())) },
+    openChest(id: string) { commit(openChest(fresh(), id), { celebrate: true }) },
+    buy(id: string) { commit(buy(fresh(), id), { celebrate: true }) },
+    equip(slot: GearSlot, id?: string) { commit(equip(fresh(), slot, id)) },
     saveHabit(h: Habit) { commit(upsertHabit(s, h, now())) },
     archive(id: string) { commit(archiveHabit(s, id)) },
     settings(patch: Partial<GameState['settings']>) { commit({ ...s, settings: { ...s.settings, ...patch } }) },

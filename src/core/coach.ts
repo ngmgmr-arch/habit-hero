@@ -12,7 +12,7 @@ const TIPS = [
   'أبعد المحفّز قبل أن يأتيك: الجوال خارج الغرفة بالليل.',
   'لا تقارن نفسك بغيرك. قارن نفسك بنفسك قبل شهر.',
   'نوم مبكر = إرادة أقوى. السهر عدو الحصن.',
-  'كل علامة ✓ صوت تقوله لنفسك: "أنا شخص يفي بوعده".',
+  'كل مهمة تسجلها وعد وفيت به لنفسك.',
 ]
 
 export function coachMessage(s: GameState, today: string): CoachMsg {
@@ -23,11 +23,11 @@ export function coachMessage(s: GameState, today: string): CoachMsg {
   const twice = habits.filter(h => missState(s, h.id, today) === 'missed-twice')
   if (twice.length) return { kind: 'miss-twice', text: `لا تفوّتها مرتين: ${twice.map(h => h.name).join('، ')}. ولو بالحد الأدنى.` }
   const logs = s.logs[today] || {}
-  if (habits.length && habits.every(h => isDone(logs[h.id]))) return { kind: 'all-done', text: 'يوم كامل! هذا بالضبط الشخص اللي تبني نفسك عليه. 🌟' }
+  if (habits.length && habits.every(h => isDone(logs[h.id]))) return { kind: 'all-done', text: 'يوم كامل! هذا بالضبط الشخص اللي تبني نفسك عليه.' }
   const f = habits.find(h => h.kind === 'quit')
   if (f) {
     const st = streakOf(s, f.id, today).current
-    if (st >= 3) return { kind: 'streak', text: `${st} أيام في الحصن. كل يوم يقوّي إرادتك أكثر من اللي قبله.` }
+    if (st >= 3) return { kind: 'streak', text: `ثباتك في الحصن وصل ${st.toLocaleString('ar-SA')} ${st <= 10 ? 'أيام' : 'يوم'}. كل يوم يقوّي إرادتك أكثر من اللي قبله.` }
   }
   const idx = Math.abs(diffDays('2026-01-01', today)) % TIPS.length
   return { kind: 'tip', text: TIPS[idx] }

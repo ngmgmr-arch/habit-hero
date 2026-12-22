@@ -2,6 +2,8 @@ import type { GameState } from './types'
 import { defaultState } from './defaults'
 import { rollover } from './rollover'
 import { dayKey } from './dates'
+import { daysFromLogs } from './journey'
+import { GEAR } from './gear'
 
 export const KEY = 'habit-hero:state'
 type Store = Pick<Storage, 'getItem' | 'setItem'>
@@ -20,6 +22,10 @@ function validate(r: Record<string, unknown>) {
   for (const k of ['challenges', 'badges', 'scars', 'wins', 'slips']) if (r[k] !== undefined && !Array.isArray(r[k])) bad()
   for (const c of (r.challenges as unknown[] | undefined) || []) if (!isObj(c) || !STATS.includes(c.stat as string) || typeof c.openedDay !== 'string' || typeof c.deadlineDay !== 'string') bad()
   if (r.logs !== undefined && !isObj(r.logs)) bad()
+  const strs = (x: unknown) => Array.isArray(x) && x.every(v => typeof v === 'string')
+  const num = (x: unknown) => typeof x === 'number' && Number.isFinite(x)
+  if (r.journey !== undefined && (!isObj(r.journey) || !strs(r.journey.days) || !strs(r.journey.opened))) bad()
+  if (r.gear !== undefined && (!isObj(r.gear) || !strs(r.gear.owned) || !isObj(r.gear.equipped) || !num(r.gear.spent) || !num(r.gear.bonus))) bad()
   if (r.xp !== undefined && typeof r.xp !== 'number') bad()
   if (r.stats !== undefined) { if (!isObj(r.stats)) bad(); for (const v of Object.values(r.stats as object)) if (!isObj(v) || typeof v.value !== 'number' || typeof v.peak !== 'number') bad() }
 }
@@ -30,13 +36,16 @@ function hydrate(raw: unknown, now: Date): GameState {
   validate(raw as Record<string, unknown>)
   const d = defaultState(now)
   const r = raw as Partial<GameState>
-  return {
+  const s = {
     ...d, ...r,
     stats: { ...d.stats, ...(r.stats || {}) },
     settings: { ...d.settings, ...(r.settings || {}), appearance: { ...d.settings.appearance, ...(r.settings?.appearance || {}) } },
     logs: r.logs || {}, challenges: r.challenges || d.challenges,
     badges: r.badges || [], scars: r.scars || [], wins: r.wins || [], slips: r.slips || [],
   } as GameState
+  if (!r.journey) s.journey = { days: daysFromLogs(s), opened: [] }
+  s.gear = { ...s.gear, equipped: Object.fromEntries(Object.entries(s.gear.equipped).filter(([slot, id]) => s.gear.owned.includes(id!) && GEAR.some(g => g.id === id && g.slot === slot))) }
+  return s
 }
 
 export function load(ls: Store, now: Date): GameState {

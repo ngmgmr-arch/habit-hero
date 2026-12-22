@@ -10,12 +10,12 @@ describe('visuals', () => {
   })
   it('new hero is a casual novice with no muscle boost', () => {
     const v = deriveVisuals(base())
-    expect(v.model).toBe('Casual'); expect(v.stage).toBe('novice'); expect(v.muscle).toBe(1)
+    expect(v.outfit).toBe('hoodie'); expect(v.stage).toBe('novice'); expect(v.muscle).toBe(1)
   })
-  it('stage picks the model; fitness scales muscle up to 1.35', () => {
+  it('stage picks the outfit; fitness scales muscle up to 1.35', () => {
     const s = base(); s.xp = 2250; s.stats.fitness = { value: 150, peak: 150 } // level 10
     const v = deriveVisuals(s)
-    expect(v.model).toBe('Adventurer'); expect(v.stage).toBe('knight'); expect(v.muscle).toBeCloseTo(1.35)
+    expect(v.outfit).toBe('shadow'); expect(v.stage).toBe('knight'); expect(v.muscle).toBeCloseTo(1.35)
     expect(v.tiers.fitness).toBe(4)
   })
   it('counts unhealed scars and badges, aura from faith', () => {

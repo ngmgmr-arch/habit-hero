@@ -17,6 +17,7 @@ export interface Settings {
   emergencyActions: string[]; appearance: { skin: string; preset: string }; onboarded: boolean
   notifications: boolean
 }
+export type GearSlot = 'weapon' | 'outfit' | 'head' | 'cape' | 'companion'
 export interface GameState {
   version: 1; createdAt: string; habits: Habit[]
   logs: Record<string, Record<string, LogValue>>
@@ -29,4 +30,7 @@ export interface GameState {
   bestStreaks?: Record<string, number>
   lastSeenDay?: string; lastDecayDay?: string; welcomePending?: boolean
   settings: Settings
+  /** Days that counted as a step, and the chests already opened */
+  journey: { days: string[]; opened: string[] }
+  gear: { owned: string[]; equipped: Partial<Record<GearSlot, string>>; spent: number; bonus: number }
 }

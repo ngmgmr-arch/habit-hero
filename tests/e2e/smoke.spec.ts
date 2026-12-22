@@ -10,6 +10,7 @@ test('onboard, log, persist, slip opens a return challenge', async ({ page }) =>
   await page.reload()
   await expect(page.locator('.level')).toContainText('١٠')
   await expect(page.locator('.check').first()).toHaveClass(/on/)
+  await page.locator('.quest').last().locator('.q-main').click()
   await page.getByText('زلّيت؟').click()
   await page.getByText('سجّل وابدأ من جديد').click()
   await expect(page.locator('.challenges')).toContainText('عقبة الرجوع')

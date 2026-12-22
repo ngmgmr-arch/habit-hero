@@ -1,11 +1,13 @@
 import { useState } from 'preact/hooks'
 import type { GameState } from '../../core/types'
 import { exportJson } from '../../core/storage'
-import { Card } from '../bits'
-import { enablePush, pushSupported } from '../../push/client'
+import { Habits } from './Habits'
+import type { Habit } from '../../core/types'
+import { Panel } from '../bits'
+import { enablePush, pushConfigured, pushSupported } from '../../push/client'
 
 export const SKINS = ['#f1c9a5', '#d9a77c', '#c68c5a', '#9a6440', '#6b4428']
-type A = { settings(p: Partial<GameState['settings']>): void; importText(t: string): void; openInstall(): void }
+type A = { settings(p: Partial<GameState['settings']>): void; importText(t: string): void; openInstall(): void; openReminders(): void; saveHabit(h: Habit): void; archive(id: string): void }
 
 const ListEdit = ({ items, onChange, placeholder }: { items: string[]; onChange(x: string[]): void; placeholder: string }) => {
   const [v, setV] = useState('')
@@ -18,7 +20,7 @@ const ListEdit = ({ items, onChange, placeholder }: { items: string[]; onChange(
   )
 }
 
-export function Settings({ s, a }: { s: GameState; a: A }) {
+export function More({ s, a }: { s: GameState; a: A }) {
   const st = s.settings
   const [msg, setMsg] = useState('')
   const download = () => {
@@ -31,41 +33,45 @@ export function Settings({ s, a }: { s: GameState; a: A }) {
     if (!confirm('الاسترجاع يستبدل بياناتك الحالية بالنسخة. نحفظ نسخة من الحالية احتياطاً. تكمل؟')) return
     try { a.importText(t); setMsg('✓ تم استرجاع النسخة') } catch (e) { setMsg(String((e as Error).message)) } }) }
   return (
-    <div class="screen">
-      <Card>
-        <h3>🔔 التذكيرات</h3>
-        {pushSupported() ? <>
-          <button class="big" onClick={async () => { const m = await enablePush(s); setMsg(m); if (m.startsWith('✅')) a.settings({ notifications: true }) }}>{st.notifications ? 'تحديث التذكيرات' : 'تفعيل التذكيرات'}</button>
-          <label>تنبيه "آخر فرصة"<input type="time" value={st.lastChanceTime} onInput={e => a.settings({ lastChanceTime: e.currentTarget.value })} /></label>
-          <p class="muted small">أوقات تذكير كل عادة تعدّلها من تبويب العادات.</p>
+    <div class="screen more">
+      <div class="title"><h1>عاداتك</h1></div>
+      <Habits s={s} save={a.saveHabit} archive={a.archive} />
+      <h2 class="sec">الإعدادات</h2>
+      <Panel>
+        <h3>التذكيرات</h3>
+        <button class="big" onClick={a.openReminders}>أضف مواعيدي لتقويم الآيفون</button>
+        <label>موعد مراجعة اليوم<input type="time" value={st.lastChanceTime} onInput={e => a.settings({ lastChanceTime: e.currentTarget.value })} /></label>
+        {!pushConfigured() ? null : pushSupported() ? <>
+          <button class="ghost" onClick={async () => { const m = await enablePush(s); setMsg(m); if (m.startsWith('✅')) a.settings({ notifications: true }) }}>{st.notifications ? 'تحديث الإشعارات الذكية' : 'فعّل الإشعارات الذكية'}</button>
         </> : <><p class="muted">التذكيرات تشتغل بعد إضافة الموقع للشاشة الرئيسية.</p><button class="ghost" onClick={a.openInstall}>كيف أضيفه؟</button></>}
+        <button class="ghost" onClick={a.openInstall}>كيف أضيف التطبيق للشاشة الرئيسية؟</button>
         {msg && <p class="note">{msg}</p>}
-      </Card>
-      <Card>
-        <h3>🌙 بداية اليوم</h3>
+      </Panel>
+      <Panel>
+        <h3>بداية اليوم</h3>
         <label>اليوم يبدأ الساعة<select value={st.dayStartHour} onChange={e => a.settings({ dayStartHour: Number(e.currentTarget.value) })}>
-          {[0, 1, 2, 3, 4, 5].map(h => <option value={h}>{h === 0 ? 'منتصف الليل' : `${h} فجراً`}</option>)}</select></label>
-        <p class="muted small">إذا تسهر، خلّها ٤ فجراً عشان الوتر بعد ١٢ يُحسب لليوم نفسه.</p>
-      </Card>
-      <Card>
-        <h3>🛡️ الحصن</h3>
+          {[0, 1, 2, 3, 4, 5].map(h => <option value={h}>{h === 0 ? 'منتصف الليل' : `${h.toLocaleString('ar-SA')} فجراً`}</option>)}</select></label>
+        <p class="muted small">إذا تسهر، خلّها ٤ فجراً عشان الوتر بعد ١٢ يُحسب لنفس اليوم.</p>
+      </Panel>
+      <Panel>
+        <h3>الحصن</h3>
         <label>سببك الشخصي (يظهر لك وقت الرغبة)<textarea rows={3} value={st.reason} placeholder="ليش تبي تترك؟ اكتبها بكلامك." onInput={e => a.settings({ reason: e.currentTarget.value })} /></label>
         <b class="small">أفعال بديلة سريعة</b>
         <ListEdit items={st.emergencyActions} onChange={x => a.settings({ emergencyActions: x })} placeholder="فعل جديد" />
         <b class="small">محفزاتك</b>
         <ListEdit items={st.triggers} onChange={x => a.settings({ triggers: x })} placeholder="محفّز جديد" />
-      </Card>
-      <Card>
-        <h3>🧍 مظهر الشخصية</h3>
+      </Panel>
+      <Panel>
+        <h3>مظهر الشخصية</h3>
         <div class="row gap">{SKINS.map(c => <button class={`swatch ${st.appearance.skin === c ? 'on' : ''}`} style={{ background: c }} aria-label="لون البشرة" onClick={() => a.settings({ appearance: { ...st.appearance, skin: c } })} />)}</div>
-      </Card>
-      <Card>
-        <h3>💾 النسخة الاحتياطية</h3>
+      </Panel>
+      <Panel>
+        <h3>النسخة الاحتياطية</h3>
         <p class="muted small">بياناتك محفوظة على جوالك فقط. خذ نسخة كل فترة.</p>
         <div class="row gap"><button class="ghost" onClick={download}>تنزيل نسخة</button>
           <label class="ghost file">استرجاع نسخة<input type="file" accept="application/json,.json" onChange={e => upload(e.currentTarget.files?.[0])} /></label></div>
-      </Card>
-      <p class="muted small center">النماذج ثلاثية الأبعاد: Quaternius (CC0)</p>
+      </Panel>
+      <p class="muted small center">الشخصية: VRoid (CC0). العالم: Quaternius (CC0). الأيقونات: Lorc وDelapouite وآخرون، game-icons.net (CC BY 3.0)</p>
     </div>
   )
 }

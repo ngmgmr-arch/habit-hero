@@ -11,10 +11,14 @@
     "e2e": "playwright test --trace off"
   },
   "dependencies": {
+    "@fontsource/el-messiri": "^5.3.1",
+    "@fontsource/tajawal": "^5.3.1",
+    "@pixiv/three-vrm": "^3.7.0",
     "preact": "^11.3.0",
     "three": "^0.187.0"
   },
   "devDependencies": {
+    "@iconify-json/game-icons": "^1.2.4",
     "@playwright/test": "^1.66.0",
     "@preact/preset-vite": "^2.10.6",
     "@types/node": "^26.6.12",

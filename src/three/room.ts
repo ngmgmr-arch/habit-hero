@@ -49,41 +49,73 @@ function globe(): THREE.Group {
   g.add(s, land, stand, ring); g.userData.spin = s; return g
 }
 
-type Builder = () => Promise<THREE.Object3D>
-const at = (o: THREE.Object3D, x: number, z: number, ry = 0) => { o.position.x += x; o.position.z += z; o.rotation.y = ry; return o }
-const wrap = async (f: Builder, x: number, z: number, ry = 0) => at(await f(), x, z, ry)
-const sync = (o: THREE.Object3D) => async () => o
+type Make = () => Promise<THREE.Object3D>
+/** Stand a prop at x,z on the ground. */
+const at = (make: () => THREE.Object3D | Promise<THREE.Object3D>, x: number, z: number, ry = 0): Make => async () => {
+  const g = new THREE.Group(); g.add(await make()); g.position.set(x, 0, z); g.rotation.y = ry; return g
+}
+const P = (model: string, size: number, by?: 'height') => () => prop(model, size, by)
 
-// Items appear cumulatively: tier N shows every item with minTier <= N
-const ITEMS: Record<StatId, Array<{ min: Tier; make: () => Promise<THREE.Object3D> }>> = {
+/** The shelf model comes empty: line its boards with books. */
+async function bookshelf(): Promise<THREE.Object3D> {
+  const H = 1.55, o = await prop('Bookshelf', H, 'height'), g = new THREE.Group(); g.add(o)
+  const box = new THREE.Box3().setFromObject(o), w = box.max.x - box.min.x, d = box.max.z - box.min.z
+  const wide = w >= d, len = Math.max(w, d) * 0.84, boards = levels(o)
+  const colors = ['#8c2f39', '#2f5d8c', '#3d7a57', '#c79a45', '#5b3f8c', '#b8653a', '#d8cdb4']
+  boards.forEach((y, r) => {
+    let x = -len / 2, i = r * 3
+    while (x < len / 2 - 0.03) {
+      const t = 0.028 + ((i * 37) % 5) * 0.006, h = 0.15 + ((i * 53) % 7) * 0.011
+      if ((i * 29) % 11 !== 4) { const b = new THREE.Mesh(new THREE.BoxGeometry(wide ? t : 0.13, h, wide ? 0.13 : t), toonMat(colors[(i * 5 + r) % 7])); b.position.set(wide ? x + t / 2 : 0, y + h / 2, wide ? 0 : x + t / 2); g.add(b) }
+      x += t + 0.003; i++
+    }
+  })
+  return g
+}
+/** Heights of the horizontal boards, read from the model's upward-facing triangles. */
+function levels(o: THREE.Object3D): number[] {
+  const area = new Map<number, number>(), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3()
+  o.updateMatrixWorld(true)
+  o.traverse(q => {
+    const m = q as THREE.Mesh; if (!m.isMesh) return
+    const p = m.geometry.getAttribute('position'), ix = m.geometry.index, n = ix ? ix.count : p.count
+    for (let i = 0; i < n; i += 3) {
+      const [i0, i1, i2] = [0, 1, 2].map(k => (ix ? ix.getX(i + k) : i + k))
+      a.fromBufferAttribute(p, i0).applyMatrix4(m.matrixWorld); b.fromBufferAttribute(p, i1).applyMatrix4(m.matrixWorld); c.fromBufferAttribute(p, i2).applyMatrix4(m.matrixWorld)
+      const s = b.clone().sub(a).cross(c.clone().sub(a)); if (s.y <= 0 || Math.abs(s.y) < s.length() * 0.98) continue
+      const y = Math.round(a.y * 50) / 50; area.set(y, (area.get(y) ?? 0) + s.y / 2)
+    }
+  })
+  const max = Math.max(...area.values(), 0)
+  return [...area].filter(([y, s]) => s > max * 0.6 && y < 1.4).map(([y]) => y).sort((x, y) => x - y)
+}
+const pile = async () => {
+  const g = new THREE.Group(), cs = ['#8c2f39', '#2f5d8c', '#3d7a57', '#c79a45']
+  cs.forEach((c, i) => { const b = new THREE.Mesh(new THREE.BoxGeometry(0.24 - i * 0.012, 0.045, 0.17), toonMat(c)); b.position.y = 0.024 + i * 0.047; b.rotation.y = i * 0.35; b.castShadow = true; g.add(b) })
+  return g
+}
+const desk = async () => { const t = await prop('Table_RoundSmall', 0.55, 'height'), w = globe(); w.position.y = 0.55; t.add(w); return t }
+
+// Items gather around the hero as a trait grows: tier N shows every item with min <= N. Kept beside and behind him so he stays in full view.
+const ITEMS: Record<StatId, Array<{ min: Tier; make: Make }>> = {
   faith: [
-    { min: 1, make: async () => { const o = await wrap(() => prop('Carpet_Round', 1.0), -0.95, 0.35); o.position.y = 0.01; return o } },
-    { min: 2, make: () => wrap(() => prop('Candle', 0.3, 'height'), -1.35, 0.0) },
-    { min: 3, make: () => wrap(() => prop('Torch', 0.9, 'height'), -1.5, -0.6, 0.6) },
-    { min: 4, make: () => wrap(() => prop('Candle', 0.4, 'height'), -0.6, -0.2) },
+    { min: 1, make: at(P('Carpet_Round', 0.95), -1.05, 0.35) }, { min: 2, make: at(P('Candle', 0.3, 'height'), -1.42, -0.75) },
+    { min: 3, make: at(P('Torch', 0.95, 'height'), -1.6, -1.15, 0.6) }, { min: 4, make: at(P('Candle', 0.42, 'height'), -1.2, -0.95) },
   ],
   knowledge: [
-    { min: 1, make: () => wrap(() => prop('Book1_Closed', 0.25), 0.8, 0.55, 0.4) },
-    { min: 2, make: () => wrap(() => prop('Book2_Closed', 0.25), 0.85, 0.5, 1.2) },
-    { min: 3, make: () => wrap(() => prop('Bookshelf', 1.5, 'height'), 1.25, -0.75, -0.5) },
-    { min: 4, make: () => wrap(() => prop('Bookshelf', 1.5, 'height'), 0.45, -1.15, -0.2) },
-    { min: 4, make: () => wrap(() => prop('Book3_Open', 0.3), 0.55, 0.8, 0.3) },
+    { min: 1, make: at(pile, 0.62, 0.62, 0.4) }, { min: 2, make: at(P('Book3_Open', 0.3), 0.95, 0.78, -0.5) },
+    { min: 3, make: at(bookshelf, 1.05, -1.3, -0.35) }, { min: 4, make: at(bookshelf, 0.0, -1.55, 0) },
   ],
   fitness: [
-    { min: 1, make: sync(at(dumbbell(), -0.7, 0.95, 0.3)) },
-    { min: 2, make: sync(at(dumbbell(), -0.45, 1.05, -0.2)) },
-    { min: 3, make: sync(at(kettlebell(), -1.05, 0.95)) },
-    { min: 4, make: sync(at(barbellRack(), -1.25, -0.45, 0.9)) },
+    { min: 1, make: at(dumbbell, -0.62, 0.72, 0.3) }, { min: 2, make: at(kettlebell, -0.92, 0.6) },
+    { min: 3, make: at(dumbbell, -0.5, 0.95, -0.35) }, { min: 4, make: at(barbellRack, -1.1, -1.35, 0.35) },
   ],
   language: [
-    { min: 1, make: () => wrap(() => prop('Compass_Open', 0.18), 0.55, 1.05) },
-    { min: 2, make: () => wrap(() => prop('Parchment', 0.35), 0.95, 0.95, -0.4) },
-    { min: 3, make: async () => { const t = await prop('Table_RoundSmall', 0.55, 'height'); const g = globe(); g.position.y = 0.55; t.add(g); return at(t, 1.35, 0.25) } },
-    { min: 4, make: () => wrap(() => prop('Banner', 1.4, 'height'), -0.2, -1.25) },
+    { min: 1, make: at(P('Compass_Open', 0.16), 0.42, 0.95) }, { min: 2, make: at(P('Parchment', 0.32), 1.25, 0.55, -0.5) },
+    { min: 3, make: at(desk, 1.6, -0.5) }, { min: 4, make: at(P('Banner', 1.5, 'height'), 1.85, -1.3) },
   ],
   focus: [
-    { min: 1, make: () => wrap(() => prop('Shield_Round', 0.55, 'height'), 0.25, -0.75, 0.2) },
-    { min: 3, make: () => wrap(() => prop('Shield_Celtic_Golden', 0.65, 'height'), -0.3, -0.8, -0.2) },
+    { min: 1, make: at(P('Shield_Round', 0.5, 'height'), -0.62, -0.7, 0.35) }, { min: 3, make: at(P('Shield_Celtic_Golden', 0.6, 'height'), -1.02, -1.0, 0.3) },
   ],
 }
 
@@ -94,13 +126,9 @@ export class Room {
   private glow: THREE.PointLight
 
   constructor() {
-    const floor = new THREE.Mesh(new THREE.CylinderGeometry(2.1, 2.2, 0.12, 64), std(0x2a2440, 0.1, 0.9))
-    floor.position.y = -0.06; floor.receiveShadow = true
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(2.12, 0.025, 8, 96), new THREE.MeshBasicMaterial({ color: 0x8a6cff, userData: { outlineParameters: { visible: false } } }))
-    rim.rotation.x = Math.PI / 2
     this.glow = new THREE.PointLight(0xffc86b, 0, 4)
     this.glow.position.set(-1, 1.2, 0)
-    this.group.add(floor, rim, this.medals, this.glow)
+    this.group.add(this.medals, this.glow)
   }
 
   async update(v: Visuals) {
