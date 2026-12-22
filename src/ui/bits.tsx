@@ -1,6 +1,6 @@
 import type { ComponentChildren } from 'preact'
 import { useEffect, useRef } from 'preact/hooks'
-import type { StatId } from '../core/types'
+import type { Attire, GameState, StatId } from '../core/types'
 import { ICONS, type IconName } from './icons'
 
 export const ar = (n: number) => n.toLocaleString('ar-SA')
@@ -34,4 +34,14 @@ export function Modal({ children, onClose, label }: { children: ComponentChildre
       <div class="modal" role="dialog" aria-modal="true" aria-label={label} tabIndex={-1} ref={box}>{children}</div>
     </div>
   )
+}
+
+export function Choice<T extends string>({ label, value, options, onPick }: { label: string; value: T; options: Array<[T, string]>; onPick(v: T): void }) {
+  return <div class="choice" role="group" aria-label={label}><b class="small">{label}</b><div class="tabs">{options.map(([id, name]) => <button aria-pressed={value === id} class={value === id ? 'on' : ''} onClick={() => onPick(id)}>{name}</button>)}</div></div>
+}
+
+/** What the painted hero wears. */
+export function AttirePicker({ s, onPick }: { s: GameState; onPick(v: Attire): void }) {
+  const on = s.gear.equipped, look = s.settings.appearance.attire ?? 'thobe'
+  return <Choice<Attire | ''> label="اللبس" value={on.outfit ? '' : look === 'thobe' && on.head ? 'bare' : look} options={[['thobe', 'ثوب وشماغ'], ['bare', 'ثوب بدون شماغ'], ['game', 'لبس البطل السابق']]} onPick={v => v && onPick(v)} />
 }

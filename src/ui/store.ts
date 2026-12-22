@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
-import type { GameState, GearSlot, Habit, LogValue } from '../core/types'
+import type { Attire, GameState, GearSlot, Habit, LogValue } from '../core/types'
 import { loadAndRoll, save, importJson, exportJson } from '../core/storage'
 import { addDays, dayKey } from '../core/dates'
 import { logHabit, upsertHabit, archiveHabit, levelOf, stageOf } from '../core/engine'
@@ -73,6 +73,11 @@ export function useGame() {
     openChest(id: string) { commit(openChest(fresh(), id), { celebrate: true }) },
     buy(id: string) { commit(buy(fresh(), id), { celebrate: true }) },
     equip(slot: GearSlot, id?: string) { commit(equip(fresh(), slot, id)) },
+    /** Clothes for the painted hero. One commit: also takes off wardrobe pieces that would hide them. */
+    attire(attire: Attire) {
+      let f = fresh(); if (f.gear.equipped.outfit) f = equip(f, 'outfit', undefined); if (attire === 'thobe' && f.gear.equipped.head) f = equip(f, 'head', undefined)
+      commit({ ...f, settings: { ...f.settings, appearance: { ...f.settings.appearance, attire } } })
+    },
     saveHabit(h: Habit) { commit(upsertHabit(s, h, now())) },
     archive(id: string) { commit(archiveHabit(s, id)) },
     settings(patch: Partial<GameState['settings']>) { commit({ ...s, settings: { ...s.settings, ...patch } }) },

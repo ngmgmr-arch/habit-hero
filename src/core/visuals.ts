@@ -16,7 +16,7 @@ export const tierOf = (v: number): Tier => (v >= 100 ? 4 : v >= 50 ? 3 : v >= 25
 
 export function deriveVisuals(s: GameState): Visuals {
   const stage = stageOf(levelOf(s.xp)).id, on = s.gear.equipped, look = s.settings.appearance
-  // The painted hero wears his thobe until an outfit from the wardrobe is put on; a crown or band replaces the shemagh.
+  // The painted hero wears his thobe, with or without the shemagh, until an outfit from the wardrobe is put on; a crown or band replaces the shemagh.
   const painted = look.hero === 'painted', thobe = painted && look.attire !== 'game' && !on.outfit
   // Weapons and animals stay outside the two holy cities.
   const region = regionOf(stepsOf(s)).id, holy = isHoly(region)
@@ -27,6 +27,6 @@ export function deriveVisuals(s: GameState): Visuals {
     aura: Math.min(1, s.stats.faith.value / 100),
     badges: s.badges.length, scars: s.scars.filter(x => !x.healed).length,
     skin: s.settings.appearance.skin, legend: stage === 'legend',
-    painted, shemagh: thobe && !on.head, glasses: painted && !!look.glasses,
+    painted, shemagh: thobe && look.attire !== 'bare' && !on.head, glasses: painted && !!look.glasses,
   }
 }

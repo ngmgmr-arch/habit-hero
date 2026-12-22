@@ -66,7 +66,7 @@ export class Hero {
 
   private persona?: Persona
   readonly painted: boolean
-  constructor(painted = false) { this.painted = painted; this.smile = painted ? 0.45 : 0; this.ready = this.load() }
+  constructor(painted = false) { this.painted = painted; this.smile = painted ? 0.12 : 0; this.ready = this.load() }
 
   private async load() {
     const loader = new GLTFLoader(); loader.register(p => new VRMLoaderPlugin(p))
@@ -138,7 +138,7 @@ export class Hero {
   }
 
   /** Painted hero only: scarf instead of bare hair, and glasses. */
-  dress(shemagh: boolean, glasses: boolean) { this.persona?.head(shemagh); this.persona?.glasses(glasses) }
+  dress(shemagh: boolean, glasses: boolean) { this.scarf = shemagh; this.hangCape(); this.persona?.head(shemagh); this.persona?.glasses(glasses) }
 
   setOutfit(id: OutfitId) {
     if (!this.vrm || id === this.outfit) return
@@ -243,6 +243,10 @@ export class Hero {
     token.holder = this.attach(this.bone(slot === 'weapon' ? 'rightHand' : slot === 'head' ? 'head' : 'upperChest')!, o)
   }
 
+  private scarf = false
+  private cape?: THREE.Object3D
+  /** Under a shemagh the cloak starts lower and lies closer, so the cloth covers its top edge. */
+  private hangCape() { const k = this.scarf && this.painted ? 1 : 0; this.cape?.position.set(0, 0.13 - 0.1 * k, 0); this.cape?.scale.set(1 - 0.06 * k, 1 - 0.08 * k, 1 - 0.08 * k) }
   private makeCape(id: string) {
     const [color, lining, trimC] = CAPES[id] ?? CAPES.cape_black
     const COLS = 26, ROWS = 20, H = 1.12, v: number[] = [], ix: number[] = []
@@ -259,7 +263,7 @@ export class Hero {
     const hi: number[] = []; for (let c = 0; c < COLS; c++) { const i = (ROWS - 1) * (COLS + 1) + c; hi.push(i, i + 1, i + COLS + 1, i + 1, i + COLS + 2, i + COLS + 1) } hem.setIndex(hi)
     const hemM = new THREE.Mesh(hem, toonMat(trimC, { side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }))
     for (const s of [-1, 1]) { const pin = new THREE.Mesh(new THREE.SphereGeometry(0.012, 12, 8), toonMat(trimC)); pin.position.set(s * 0.15, 0.0, 0.05); g.add(pin) }
-    g.add(out, inn, hemM); g.position.set(0, 0.13, 0)
+    g.add(out, inn, hemM); this.cape = g; this.hangCape()
     this.capeCloth = { mesh: out, rest: new Float32Array(v) }
     return g
   }
@@ -267,7 +271,8 @@ export class Hero {
   setSkin(hex: string) {
     const base = new THREE.Color('#f1c9a5'), want = new THREE.Color(hex)
     const k = new THREE.Color(Math.min(1, want.r / base.r), Math.min(1, want.g / base.g), Math.min(1, want.b / base.b))
-    for (const m of this.skin) { if (m.isOutline) continue; m.color.copy(k); m.shadeColorFactor.setRGB(0.97, 0.76, 0.8, THREE.SRGBColorSpace).multiply(k) }
+    if (this.painted) k.multiply(new THREE.Color(1, 0.93, 0.76)) // golden film skin
+    for (const m of this.skin) { if (m.isOutline) continue; m.color.copy(k); m.shadeColorFactor.setRGB(0.97, this.painted ? 0.8 : 0.76, this.painted ? 0.72 : 0.8, THREE.SRGBColorSpace).multiply(k) }
   }
 
   setMuscle(k: number) {
@@ -305,7 +310,7 @@ export class Hero {
     set('rightUpperLeg', -0.13, -0.16, 0.055); set('rightLowerLeg', 0.2, 0, 0); set('rightFoot', -0.05, -0.14, -0.07)
     set('leftShoulder', 0, 0, 0.05 + br * 0.012); set('rightShoulder', 0, 0, -0.05 - br * 0.012)
     set('leftUpperArm', 0.1, 0.08, 1.22 + br * 0.012); set('leftLowerArm', 0, -0.32, 0.06)
-    set('rightUpperArm', mix(0.1, -0.2), mix(-0.08, 0.5), mix(-1.2 - br * 0.012, 1.0)); set('rightLowerArm', 0, mix(this.pose.armed ? 0.42 : 0.32, 1.5), -0.06)
+    set('rightUpperArm', mix(0.1, 0), mix(-0.08, 0.3), mix(-1.2 - br * 0.012, 0.3)); set('rightLowerArm', mix(0, 0.5), mix(this.pose.armed ? 0.42 : 0.32, 0), mix(-0.06, 1.2)) // a raised fist
     set('leftHand', 0, 0, 0.08); set('rightHand', 0, this.pose.armed ? 0.1 : 0, -0.08)
     const grip = (s: 'left' | 'right', k: number) => {
       const z = s === 'left' ? k : -k

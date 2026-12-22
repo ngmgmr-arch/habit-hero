@@ -1,27 +1,29 @@
 import { useState } from 'preact/hooks'
-import type { GameState, GearSlot } from '../../core/types'
+import type { Attire, GameState, GearSlot } from '../../core/types'
 import { STAT_IDS, STAT_INFO } from '../../core/defaults'
 import { levelOf, stageOf, STAGES } from '../../core/engine'
 import { isHoly, tierOf } from '../../core/visuals'
 import { regionOf, stepsOf } from '../../core/journey'
 import { GEAR, SLOTS, goldOf, owns, type GearItem } from '../../core/gear'
-import { Bar, Icon, Modal, Panel, STAT_ICON, ar } from '../bits'
+import { AttirePicker, Bar, Icon, Modal, Panel, STAT_ICON, ar } from '../bits'
 import type { IconName } from '../icons'
 
 type Tab = 'power' | GearSlot
-type A = { buy(id: string): void; equip(slot: GearSlot, id?: string): void }
+type A = { buy(id: string): void; equip(slot: GearSlot, id?: string): void; attire(v: Attire): void }
 const NONE_ICON: Record<GearSlot, IconName> = { weapon: 'padlock', outfit: 'fur-shirt', head: 'person', cape: 'person', companion: 'person' }
 
 export function HeroTab({ s, a }: { s: GameState; a: A }) {
   const [tab, setTab] = useState<Tab>('power'), [ask, setAsk] = useState<GearItem | null>(null)
+  const painted = s.settings.appearance.hero === 'painted'
   const slot = SLOTS.find(x => x.id === tab), gold = goldOf(s)
   const tap = (g: GearItem) => owns(s, g.id) ? a.equip(g.slot, s.gear.equipped[g.slot] === g.id ? undefined : g.id) : setAsk(g)
   return (
     <div class="screen hero-tab">
       <div class="tabs" role="tablist">{([['power', 'القوة'], ...SLOTS.map(x => [x.id, x.name])] as Array<[Tab, string]>).map(([id, name]) => <button role="tab" aria-selected={tab === id} class={tab === id ? 'on' : ''} onClick={() => setTab(id)}>{name}</button>)}</div>
       {slot ? <>
+        {slot.id === 'outfit' && painted && <AttirePicker s={s} onPick={a.attire} />}
         <div class="slots">
-          <button class={`slot ${s.gear.equipped[slot.id] ? '' : 'on'}`} aria-pressed={!s.gear.equipped[slot.id]} onClick={() => a.equip(slot.id)}><Icon n={NONE_ICON[slot.id]} /><b>{slot.none}</b></button>
+          <button class={`slot ${s.gear.equipped[slot.id] ? '' : 'on'}`} aria-pressed={!s.gear.equipped[slot.id]} onClick={() => a.equip(slot.id)}><Icon n={NONE_ICON[slot.id]} /><b>{slot.id === 'outfit' && painted && s.settings.appearance.attire !== 'game' ? 'الثوب' : slot.none}</b></button>
           {GEAR.filter(g => g.slot === slot.id).map(g => {
             const mine = owns(s, g.id), on = s.gear.equipped[slot.id] === g.id
             return <button class={`slot ${on ? 'on' : mine ? '' : 'locked'}`} aria-pressed={on} onClick={() => tap(g)}><Icon n={g.icon as IconName} /><b>{g.name}</b>

@@ -38,9 +38,9 @@ export function App() {
       <main>
         {tab === 'today' && <Today s={s} today={today} a={{ log: a.log, openSlip: () => setDlg('slip'), openEmergency: () => setDlg('emergency'), goJourney: () => go('journey') }} />}
         {tab === 'journey' && <Journey s={s} openChest={a.openChest} />}
-        {tab === 'hero' && <HeroTab s={s} a={{ buy: a.buy, equip: a.equip }} />}
+        {tab === 'hero' && <HeroTab s={s} a={{ buy: a.buy, equip: a.equip, attire: a.attire }} />}
         {tab === 'report' && <Report s={s} today={today} openReminders={() => setDlg('reminders')} />}
-        {tab === 'more' && <More s={s} a={{ settings: a.settings, importText: a.importText, openInstall: () => setDlg('install'), openReminders: () => setDlg('reminders'), saveHabit: a.saveHabit, archive: a.archive }} />}
+        {tab === 'more' && <More s={s} a={{ settings: a.settings, attire: a.attire, importText: a.importText, openInstall: () => setDlg('install'), openReminders: () => setDlg('reminders'), saveHabit: a.saveHabit, archive: a.archive }} />}
       </main>
       <nav class="nav">{TABS.map(([id, ico, name]) => <button class={tab === id ? 'on' : ''} aria-current={tab === id ? 'page' : undefined} onClick={() => go(id)}><Icon n={ico} />{name}</button>)}</nav>
 

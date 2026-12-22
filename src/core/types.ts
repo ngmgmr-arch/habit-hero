@@ -12,9 +12,11 @@ export interface Challenge {
 }
 export interface Badge { id: string; stat: StatId; title: string; day: string }
 export interface Scar { id: string; stat: StatId; day: string; healed: boolean }
+/** Thobe with shemagh, thobe alone, or the outfit of the hero's stage. */
+export type Attire = 'thobe' | 'bare' | 'game'
 export interface Settings {
   dayStartHour: number; lastChanceTime: string; reason: string; triggers: string[]
-  emergencyActions: string[]; appearance: { skin: string; preset: string; hero?: 'anime' | 'painted'; attire?: 'thobe' | 'game'; glasses?: boolean }; onboarded: boolean
+  emergencyActions: string[]; appearance: { skin: string; preset: string; hero?: 'anime' | 'painted'; attire?: Attire; glasses?: boolean }; onboarded: boolean
   notifications: boolean
 }
 export type GearSlot = 'weapon' | 'outfit' | 'head' | 'cape' | 'companion'

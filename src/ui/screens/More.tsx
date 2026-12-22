@@ -2,12 +2,12 @@ import { useState } from 'preact/hooks'
 import type { GameState } from '../../core/types'
 import { exportJson } from '../../core/storage'
 import { Habits } from './Habits'
-import type { Habit } from '../../core/types'
-import { Panel } from '../bits'
+import type { Attire, Habit } from '../../core/types'
+import { AttirePicker, Choice, Panel } from '../bits'
 import { enablePush, pushConfigured, pushSupported } from '../../push/client'
 
 export const SKINS = ['#f1c9a5', '#d9a77c', '#c68c5a', '#9a6440', '#6b4428']
-type A = { settings(p: Partial<GameState['settings']>): void; importText(t: string): void; openInstall(): void; openReminders(): void; saveHabit(h: Habit): void; archive(id: string): void }
+type A = { settings(p: Partial<GameState['settings']>): void; attire(v: Attire): void; importText(t: string): void; openInstall(): void; openReminders(): void; saveHabit(h: Habit): void; archive(id: string): void }
 
 const ListEdit = ({ items, onChange, placeholder }: { items: string[]; onChange(x: string[]): void; placeholder: string }) => {
   const [v, setV] = useState('')
@@ -18,10 +18,6 @@ const ListEdit = ({ items, onChange, placeholder }: { items: string[]; onChange(
         <button class="ghost" onClick={() => { if (v.trim()) { onChange([...items, v.trim()]); setV('') } }}>إضافة</button></div>
     </div>
   )
-}
-
-function Choice<T extends string>({ label, value, options, onPick }: { label: string; value: T; options: Array<[T, string]>; onPick(v: T): void }) {
-  return <div class="choice" role="group" aria-label={label}><b class="small">{label}</b><div class="tabs">{options.map(([id, name]) => <button aria-pressed={value === id} class={value === id ? 'on' : ''} onClick={() => onPick(id)}>{name}</button>)}</div></div>
 }
 
 export function More({ s, a }: { s: GameState; a: A }) {
@@ -46,7 +42,7 @@ export function More({ s, a }: { s: GameState; a: A }) {
         <h3>مظهر الشخصية</h3>
         <Choice label="الشخصية" value={look.hero ?? 'anime'} options={[['anime', 'بطل أنمي'], ['painted', 'مرسوم بالثوب']]} onPick={hero => setLook(hero === 'painted' && !look.hero ? { hero, skin: SKINS[1] } : { hero })} />
         {look.hero === 'painted' && <>
-          <Choice label="اللبس" value={look.attire ?? 'thobe'} options={[['thobe', 'ثوب وشماغ'], ['game', 'زي مرحلتي']]} onPick={attire => setLook({ attire })} />
+          <AttirePicker s={s} onPick={a.attire} />
           <Choice label="النظارة" value={look.glasses ? 'on' : 'off'} options={[['off', 'بدون'], ['on', 'نظارة']]} onPick={g => setLook({ glasses: g === 'on' })} />
         </>}
         <b class="small">لون البشرة</b>

@@ -32,6 +32,7 @@ describe('visuals', () => {
   it('the painted hero wears thobe and shemagh until gear replaces them', () => {
     const s = base(); s.settings.appearance.hero = 'painted'
     expect(deriveVisuals(s)).toMatchObject({ painted: true, outfit: 'thobe', shemagh: true })
+    s.settings.appearance.attire = 'bare'; expect(deriveVisuals(s)).toMatchObject({ outfit: 'thobe', shemagh: false }); s.settings.appearance.attire = 'thobe'
     s.gear.equipped = { head: 'crown' }; expect(deriveVisuals(s)).toMatchObject({ outfit: 'thobe', shemagh: false, head: 'crown' })
     s.gear.equipped = { outfit: 'crimson' }; expect(deriveVisuals(s)).toMatchObject({ outfit: 'crimson', shemagh: false })
     s.gear.equipped = {}; s.settings.appearance.attire = 'game'; s.settings.appearance.glasses = true
